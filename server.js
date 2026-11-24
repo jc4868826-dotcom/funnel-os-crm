@@ -753,10 +753,19 @@ function fichaWeb(marca, modelo, anno, km) {
   const kmDe = (w) => parseInt(String(w.km || '').replace(/[^\d]/g, ''), 10) || 0;
   return cands.sort((a, b) => Math.abs(kmDe(a) - km) - Math.abs(kmDe(b) - km))[0];
 }
+// Estado de la última lectura del ERP. Lo expone /api/inventario/estado y lo usa el
+// arranque para no quedarse callado cuando el inventario no se puede leer.
+let invEstado = { ok: false, ts: 0, autos: 0, error: 'sin lectura todavia', variable: null };
 async function stockDesdeGateway() {
   const url = process.env.ERP_GATEWAY_URL || 'https://rmg-mcp-gateway.onrender.com/erp-rmg';
-  const secret = process.env.ERP_GATEWAY_SECRET;
-  if (!secret) throw new Error('falta ERP_GATEWAY_SECRET');
+  // El secreto del gateway puede venir con cualquiera de estos nombres: en Render el
+  // servicio del gateway lo guarda como MCP_SECRET_RMG. Se acepta el primero que exista
+  // para que un nombre distinto no deje a Cata sin inventario.
+  const NOMBRES_SECRETO = ['ERP_GATEWAY_SECRET', 'MCP_SECRET_RMG', 'MCP_SECRET'];
+  const nombre = NOMBRES_SECRETO.find(n => (process.env[n] || '').trim().length >= 32);
+  const secret = nombre ? process.env[nombre].trim() : '';
+  invEstado.variable = nombre || null;
+  if (!secret) throw new Error('falta el secreto del gateway: define ERP_GATEWAY_SECRET (o MCP_SECRET_RMG) en Render con el mismo valor que MCP_SECRET_RMG del servicio rmg-mcp-gateway');
   const r = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: 'Bearer ' + secret },
@@ -812,10 +821,14 @@ async function cargarInventarioERP(forzar = false) {
       const { autos, items } = armarInventario(await stockDesdeGateway());
       if (!items.length) throw new Error('ERP: 0 autos en stock');
       scrapeCache = { ts: now, data: autos.join('\n'), items, fuente: 'erp' };
+      invEstado = { ...invEstado, ok: true, ts: now, autos: items.length, error: null };
       try { await tWrite(F.inventory, INV_TENANT, items); } catch (eW) { console.warn('[INV-ERP] no se pudo guardar respaldo:', eW.message); }
       console.log('[INV-ERP] ' + items.length + ' autos desde el ERP (links web: ' + (webCache.items || []).length + ')');
     } catch (e) {
-      console.warn('[INV-ERP] falló, se mantiene la última lectura del ERP:', e.message);
+      invEstado = { ...invEstado, ok: false, error: e.message, tsError: Date.now() };
+      // error, no warn: si esto falla Cata deja de poder ofrecer autos.
+      console.error('[INV-ERP] FALLO LA LECTURA DEL ERP, Cata queda sin inventario:', e.message,
+        '| cache=' + (scrapeCache.items?.length || 0) + ' autos, fuente=' + (scrapeCache.fuente || 'ninguna'));
     } finally { invErpEnCurso = null; }
     return scrapeCache.data || '';
   })();
@@ -3296,6 +3309,22 @@ app.get('/api/precios/mercado',auth('admin','vendedor','supervisor','tasador'),a
     });
     res.json({ok:true,count:data.length,data,cache_ts:precioCache.ts});
   }catch(e){res.status(500).json({error:e.message});}
+});
+
+// Salud del inventario: dice si Cata tiene stock del ERP cargado y, si no, por qué.
+app.get('/api/inventario/estado', auth('admin', 'supervisor'), async (req, res) => {
+  const items = scrapeCache.items || [];
+  res.json({
+    ok: invEstado.ok && items.length > 0,
+    fuente: scrapeCache.fuente || 'ninguna',
+    autos_en_cache: items.length,
+    disponibles: items.filter(i => i.estado === 'disponible').length,
+    reservados: items.filter(i => i.estado === 'reservado').length,
+    ultima_lectura_ok: invEstado.ts ? new Date(invEstado.ts).toISOString() : null,
+    variable_secreto: invEstado.variable,
+    error: invEstado.error || null,
+    gateway: process.env.ERP_GATEWAY_URL || 'https://rmg-mcp-gateway.onrender.com/erp-rmg'
+  });
 });
 
 app.get('/api/precios/inventario',auth('admin','vendedor','supervisor','tasador'),async(req,res)=>{
