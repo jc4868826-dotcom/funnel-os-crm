@@ -953,12 +953,27 @@ function extraerDeFormularioNativo(obj) {
 // Cuentas que NUNCA entran al rotativo aunque tengan rol 'vendedor' (gerencia / compras / RMG Parts).
 // También se puede excluir a cualquiera poniendo noRotar:true en su usuario.
 const NO_ROTAR = new Set(['rmgparts', 'comprador', 'gerente']);
-const esRotable = u => !!u && u.role === 'vendedor' && !NO_ROTAR.has(u.username) && !u.noRotar && (!u.status || u.status === 'Activo');
+// Perfil "Vendedor JR": mismo rol funcional que un vendedor, pero en el rotativo
+// recibe 1 lead cada 2 vueltas (ponderacion 2x1). Ver rrSecuencia().
+const ROL_JR = 'vendedor_jr';
+const esVendedorRol = r => r === 'vendedor' || r === ROL_JR;
+const rolEfectivo = r => (r === ROL_JR ? 'vendedor' : r);
+const esRotable = u => !!u && esVendedorRol(u.role) && !NO_ROTAR.has(u.username) && !u.noRotar && (!u.status || u.status === 'Activo');
 async function getSellers(tenant) {
   const allUsers = await tRead(F.users, tenant);
   return allUsers.filter(esRotable);
 }
-async function rrNext(tenant,exclude=null){const sl=await getSellers(tenant);if(!sl.length)return null;const pool=exclude?sl.filter(s=>s.username!==exclude):sl;const list=pool.length?pool:sl;const rr=await read(F.rr);const idx=(rr[tenant]||0)%list.length;rr[tenant]=(idx+1)%list.length;await write(F.rr,rr);return list[idx];}
+// Secuencia del rotativo con ponderacion: los vendedores full aparecen 2 veces por
+// macro-vuelta y los JR una sola vez. Con v1,v2 full y v3 JR queda:
+// v1, v2, v1, v2, v3, v1, v2, v1, v2, v3 ...
+function rrSecuencia(list){
+  const full=list.filter(u=>u.role!==ROL_JR);
+  const jr=list.filter(u=>u.role===ROL_JR);
+  if(!jr.length)return list.slice();
+  if(!full.length)return jr.slice();
+  return full.concat(full,jr);
+}
+async function rrNext(tenant,exclude=null){const sl=await getSellers(tenant);if(!sl.length)return null;const pool=exclude?sl.filter(s=>s.username!==exclude):sl;const list=pool.length?pool:sl;const seq=rrSecuencia(list);if(!seq.length)return null;const rr=await read(F.rr);const idx=(rr[tenant]||0)%seq.length;rr[tenant]=(idx+1)%seq.length;await write(F.rr,rr);return seq[idx];}
 
 async function readConfigWithRouting(tenant) {
   const cfg = await read(F.config);
@@ -1300,13 +1315,13 @@ app.post('/api/auth/login',async(req,res)=>{
   const{username,password,tenant}=req.body||{};const t=validT(tenant);const users=await tRead(F.users,t);
   const u=users.find(x=>x.username===username&&x.password===password);
   if(!u)return res.status(401).json({error:'Credenciales incorrectas'});
-  const token=crypto.randomBytes(24).toString('hex');const hydrated=hydrateUser({...u});const safe={username:hydrated.username,name:hydrated.name,role:hydrated.role,permissions:hydrated.permissions,canReassign:hydrated.canReassign};
+  const token=crypto.randomBytes(24).toString('hex');const hydrated=hydrateUser({...u});const safe={username:hydrated.username,name:hydrated.name,role:rolEfectivo(hydrated.role),perfil:hydrated.role,permissions:hydrated.permissions,canReassign:hydrated.canReassign};
   sessions.set(token,{user:safe,tenant:t});res.json({token,user:safe,tenant:t,expires:Date.now()+86400000});
 });
 app.post('/api/auth/logout',(req,res)=>{sessions.delete(req.header('X-Auth-Token'));res.json({ok:true});});
-app.get('/api/me',auth(),async(req,res)=>{try{const users=await tRead(F.users,req.tenant);const u=users.find(x=>x.username===req.user.username);if(u){const h=hydrateUser({...u});const fresh={username:h.username,name:h.name,role:h.role,permissions:h.permissions,canReassign:h.canReassign};const tok=req.header('X-Auth-Token');if(tok&&sessions.has(tok))sessions.get(tok).user=fresh;return res.json({user:fresh,tenant:req.tenant});}}catch(e){console.error('[GET /api/me]',e.message);}res.json({user:req.user,tenant:req.tenant});});
+app.get('/api/me',auth(),async(req,res)=>{try{const users=await tRead(F.users,req.tenant);const u=users.find(x=>x.username===req.user.username);if(u){const h=hydrateUser({...u});const fresh={username:h.username,name:h.name,role:rolEfectivo(h.role),perfil:h.role,permissions:h.permissions,canReassign:h.canReassign};const tok=req.header('X-Auth-Token');if(tok&&sessions.has(tok))sessions.get(tok).user=fresh;return res.json({user:fresh,tenant:req.tenant});}}catch(e){console.error('[GET /api/me]',e.message);}res.json({user:req.user,tenant:req.tenant});});
 
-app.get('/api/users',auth(),async(req,res)=>{const users=await tRead(F.users,req.tenant);const isAdmin=req.user.role==='admin'||req.user.role==='supervisor';res.json(users.map(u=>{const h=hydrateUser({...u});const base={username:h.username,name:h.name,role:h.role,status:h.status||'Activo'};if(isAdmin)return{...base,phone:h.phone||'',permissions:h.permissions,canReassign:h.canReassign};return base;}));});
+app.get('/api/users',auth(),async(req,res)=>{const users=await tRead(F.users,req.tenant);const isAdmin=req.user.role==='admin'||req.user.role==='supervisor';res.json(users.map(u=>{const h=hydrateUser({...u});const base={username:h.username,name:h.name,role:rolEfectivo(h.role),perfil:h.role,status:h.status||'Activo'};if(isAdmin)return{...base,phone:h.phone||'',permissions:h.permissions,canReassign:h.canReassign};return base;}));});
 app.post('/api/users',auth('admin'),async(req,res)=>{const{username,password,name,role,phone,status,permissions,canReassign}=req.body||{};if(!username||!name||!role)return res.status(400).json({error:'username,name,role requeridos'});const users=await tRead(F.users,req.tenant);if(users.find(u=>u.username===username))return res.status(409).json({error:'Ya existe'});const nu={username,password:password||'demo',name,role,phone:phone||'',status:status||'Activo',permissions:permissions||defaultPermsForRole(role),canReassign:canReassign!==undefined?canReassign:role==='admin'};users.push(nu);await tWrite(F.users,req.tenant,users);res.status(201).json(nu);});
 app.put('/api/users/:username',auth('admin'),async(req,res)=>{const users=await tRead(F.users,req.tenant);const idx=users.findIndex(u=>u.username===req.params.username);if(idx===-1)return res.status(404).json({error:'No encontrado'});const{name,role,phone,status,password,permissions,canReassign}=req.body||{};if(name)users[idx].name=name;if(role)users[idx].role=role;if(phone!==undefined)users[idx].phone=phone;if(status)users[idx].status=status;if(password)users[idx].password=password;if(permissions)users[idx].permissions=permissions;if(canReassign!==undefined)users[idx].canReassign=canReassign;await tWrite(F.users,req.tenant,users);res.json(users[idx]);});
 app.delete('/api/users/:username',auth('admin'),async(req,res)=>{const users=await tRead(F.users,req.tenant);const idx=users.findIndex(u=>u.username===req.params.username);if(idx===-1)return res.status(404).json({error:'No encontrado'});if(users[idx].role==='admin')return res.status(403).json({error:'No se puede eliminar admin'});users.splice(idx,1);await tWrite(F.users,req.tenant,users);res.json({ok:true});});
@@ -1705,7 +1720,7 @@ app.get('/api/dashboard/team',auth('admin','supervisor'),async(req,res)=>{
   const users=await tRead(F.users,req.tenant);const all=await tRead(F.leads,req.tenant);
   const{s,e}=parseDateRange(req.query.start,req.query.end);const leads=(s!==null||e!==null)?all.filter(l=>inRange(l,s,e)):all;
   const now=Date.now();const minOf=l=>(now-new Date(l.lastClientTs||l.lastInteraction).getTime())/60000;
-  res.json(users.filter(u=>u.role==='vendedor').map(v=>{
+  res.json(users.filter(u=>esVendedorRol(u.role)).map(v=>{
     const own=leads.filter(l=>l.assignedTo===v.username);const nv=own.filter(l=>l.status==='Nuevo');const closed=own.filter(l=>l.status==='Cerrado').length;
     const avgResp=nv.length?Math.round(nv.reduce((a,l)=>a+minOf(l),0)/nv.length):0;
     return{username:v.username,name:v.name,total:own.length,sla:{fresh:own.filter(l=>l.alertLevel==='fresh').length,risk:own.filter(l=>l.alertLevel==='risk').length,critical:own.filter(l=>l.alertLevel==='critical').length},closed,unread:own.filter(l=>l.unread).length,convRate:own.length?((closed/own.length)*100).toFixed(1):'0.0',avgResponseMin:avgResp,byStatus:{nuevo:nv.length,contactado:own.filter(l=>l.status==='Contactado').length,calificado:own.filter(l=>l.status==='Calificado').length,agendado:own.filter(l=>l.status==='Agendado').length,negociacion:own.filter(l=>l.status==='Negociación').length,seguimiento:own.filter(l=>l.status==='Seguimiento').length,cerrado:closed,abandonado:own.filter(l=>['Abandonado','Perdido'].includes(l.status)).length},leads:own.map(l=>({...l,chatHistory:Array.isArray(l.chatHistory)?l.chatHistory:[],notes:Array.isArray(l.notes)?l.notes:[],intentSignal:l.intentSignal||'NONE'}))};
