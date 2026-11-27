@@ -1,8 +1,14 @@
 #!/usr/bin/env node
-// Conector MCP: Claude <-> ERP RMG Parts (v0.2, nov 2026)
+// Conector MCP: Claude <-> ERP RMG Parts (v0.3, nov 2026)
 // v0.2: + crear cliente, + crear OC (borrador, ligada a nota de venta), + factura de compra contra una OC, + pago de OC.
 //       + autorizar nota de venta (administrador), + recepción de OC, + avanzar OC.
-//       Las autorizaciones de OC y de pago siguen siendo solo del gerente en el ERP.
+// v0.3 (2026-11-27, pedido de JC): la AUTORIZACIÓN de la OC al proveedor pasó
+//       del gerente al administrador en el ERP, así que parts_avanzar_oc ya
+//       hace el salto pendiente_autorizacion → autorizada. La autorización del
+//       PAGO sigue siendo del gerente y no se hace desde acá. Y la OC del
+//       cliente dejó de ser compuerta de la nota de venta: se registra como
+//       archivo adjunto o como referencia escrita (oc_cliente_ref), y si no hay
+//       ninguna de las dos el proceso avanza igual con un aviso.
 // Transporte stdio (Claude Desktop local). Sin dependencias del ERP: solo HTTP.
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
@@ -71,7 +77,7 @@ const WRITE_ALLOW = [
 
   // Flujo comercial completo desde una cotización ganada (nov 2026).
   // Orden real del ERP, verificado en los controllers:
-  //   cotización → adjuntar OC del cliente → NV → autorización → OC proveedor
+  //   cotización → OC del cliente (adjunto o referencia, ya no obligatoria) → NV → autorización → OC proveedor
   //   → validar OC (acá NACE la venta) → facturar.
   { method: 'POST',  re: /^\/api\/documentos\/(cotizacion|pedido|venta|orden_compra)\/[^/]+\/json$/ },
   { method: 'POST',  re: /^\/api\/pedidos\/from-cotizacion\/[^/]+$/ },
@@ -550,12 +556,13 @@ server.tool('parts_autorizar_nota_venta',
     const autorizable = ['pendiente', 'confirmado', 'en_autorizacion', 'rechazado'].includes(nv.estado);
     const avisos = [];
     if (!autorizable) avisos.push(`BLOQUEADO: la nota de venta está en "${nv.estado}"; solo se autoriza desde pendiente, confirmado, en_autorizacion o rechazado.`);
-    if (!nv.oc_cliente) avisos.push('No tiene la OC del cliente adjunta en el ERP.');
+    if (!nv.oc_cliente && !nv.oc_cliente_ref) avisos.push('No tiene respaldo de la OC del cliente en el ERP (ni archivo ni referencia escrita). No impide autorizar.');
     if (!(nv.items || []).length) avisos.push('BLOQUEADO: no tiene ítems.');
     if (nv.margen && nv.margen.pct !== null && nv.margen.pct < 0) avisos.push(`Margen estimado negativo (${Math.round(nv.margen.pct * 1000) / 10}%).`);
     const resumen = {
       nota_venta: nv.numero, estado: nv.estado, cliente: nv.cliente, neto: nv.neto, total: nv.total,
       condicion_pago: nv.condicion_pago, oc_cliente_adjunta: nv.oc_cliente ? nv.oc_cliente.nombre_archivo : null,
+      oc_cliente_ref: nv.oc_cliente_ref || null,
       margen: nv.margen ? { monto: nv.margen.monto, pct: nv.margen.pct } : null,
       items: (nv.items || []).map(i => ({ codigo: i.codigo_sku, descripcion: i.descripcion, cantidad: i.cantidad, precio: i.precio_unitario, costo: i.costo_unitario })),
     };
@@ -610,12 +617,22 @@ server.tool('parts_registrar_recepcion_oc',
       aviso: r?.estado === 'recibida_total' ? 'OC recibida al 100%. Ya se puede ingresar la factura de compra.' : 'Recepción parcial: faltan unidades por recibir.' };
   }));
 
-const AVANCES_OC = { pendiente_autorizacion: 'borrador', enviada_proveedor: 'autorizada' };
+// 2026-11-27 (JC): se habilita el salto pendiente_autorizacion → autorizada.
+// La autorización de la OC al proveedor pasó del gerente al ADMINISTRADOR en el
+// ERP (ROLES_REQUERIDOS en ocController), que es la identidad con que entra este
+// conector — antes el flujo quedaba truncado esperando un perfil gerente.
+// Autorizar el PAGO sigue siendo del gerente y NO se hace desde aquí.
+const AVANCES_OC = {
+  pendiente_autorizacion: 'borrador',
+  autorizada:             'pendiente_autorizacion',
+  enviada_proveedor:      'autorizada',
+};
 server.tool('parts_avanzar_oc',
-  'Avanza una OC en su flujo SIN autorizar nada: borrador → pendiente_autorizacion (la deja lista para que el gerente la autorice) o autorizada → enviada_proveedor (marca que fue enviada al proveedor; no manda el correo). Las autorizaciones de OC y de pago son del gerente y NO se hacen desde aquí. Dos pasos: vista previa y luego confirmar=true con el "sí" del usuario.',
+  'Avanza una OC en su flujo: borrador → pendiente_autorizacion (la deja lista para autorizar), pendiente_autorizacion → autorizada (AUTORIZA la OC al proveedor; en el ERP es atribución del administrador) o autorizada → enviada_proveedor (marca que fue enviada al proveedor; no manda el correo). Autorizar el PAGO de la OC es del gerente y NO se hace desde aquí. Dos pasos: vista previa y luego confirmar=true con el "sí" del usuario.',
   {
     oc: z.string().describe('Número de OC (OC-2026-0015) o id'),
-    nuevo_estado: z.enum(['pendiente_autorizacion', 'enviada_proveedor']),
+    nuevo_estado: z.enum(['pendiente_autorizacion', 'autorizada', 'enviada_proveedor']),
+    observaciones: z.string().optional().describe('Queda en la bitácora de la OC; útil al autorizar'),
     confirmar: z.boolean().default(false),
   },
   safe(async (a) => {
@@ -624,13 +641,15 @@ server.tool('parts_avanzar_oc',
     const puede = oc.estado === requerido;
     const avisos = [];
     if (!puede) avisos.push(`BLOQUEADO: para pasar a ${a.nuevo_estado} la OC debe estar en "${requerido}" y está en "${oc.estado}".`);
+    if (a.nuevo_estado === 'autorizada') avisos.push('Autorizar la OC compromete la compra al proveedor por este monto: confírmalo con el usuario antes de llamar con confirmar=true.');
     if (!a.confirmar) {
-      return { vista_previa: { oc: resumenOC(oc), de: oc.estado, a: a.nuevo_estado }, avisos, aviso: 'NO cambiada. Pide confirmación al usuario y vuelve a llamar con confirmar=true.' };
+      return { vista_previa: { oc: resumenOC(oc), de: oc.estado, a: a.nuevo_estado, observaciones: a.observaciones || null }, avisos, aviso: 'NO cambiada. Pide confirmación al usuario y vuelve a llamar con confirmar=true.' };
     }
     if (!puede) throw new Error(avisos[0]);
-    const r = await erp('PATCH', `/api/oc/${encodeURIComponent(oc.id)}/estado`, { nuevo_estado: a.nuevo_estado });
+    const r = await erp('PATCH', `/api/oc/${encodeURIComponent(oc.id)}/estado`, { nuevo_estado: a.nuevo_estado, observaciones: a.observaciones });
     bitacora({ accion: 'oc.avanzar', oc: oc.numero, de: oc.estado, a: a.nuevo_estado });
-    return { actualizada: resumenOC(r) };
+    return { actualizada: resumenOC(r),
+      aviso: a.nuevo_estado === 'autorizada' ? 'OC autorizada. Siguiente paso: parts_avanzar_oc a enviada_proveedor (o manda el correo al proveedor desde el ERP).' : undefined };
   }));
 
 
@@ -639,7 +658,7 @@ server.tool('parts_avanzar_oc',
 //
 // Secuencia real del ERP, verificada en los controllers — importa el orden:
 //   1. parts_crear_cotizacion
-//   2. parts_adjuntar_documento   (OC del cliente sobre la cotización)
+//   2. parts_adjuntar_documento   (OC del cliente sobre la cotización; recomendado, no obligatorio)
 //   3. parts_crear_nota_venta     (aprueba la cotización de paso)
 //   4. parts_enviar_a_autorizacion
 //   5. parts_autorizar_nota_venta (ya existía)
@@ -651,7 +670,7 @@ server.tool('parts_avanzar_oc',
 // ───────────────────────────────────────────────────────────────────────────
 
 server.tool('parts_adjuntar_documento',
-  'Adjunta un documento (PDF, Excel, Word o imagen) a una cotización, nota de venta, venta u OC, mandando el contenido en base64. Úsalo para la OC DEL CLIENTE sobre la cotización: es requisito para crear la nota de venta. Paso único (no tiene vista previa): subir un documento es aditivo y se puede borrar desde el ERP, y repetir el envío duplicaría megabytes de base64.',
+  'Adjunta un documento (PDF, Excel, Word o imagen) a una cotización, nota de venta, venta u OC, mandando el contenido en base64. Úsalo para la OC DEL CLIENTE sobre la cotización: ya no es requisito para crear la nota de venta, pero es el respaldo que corresponde y se puede subir antes o después. Paso único (no tiene vista previa): subir un documento es aditivo y se puede borrar desde el ERP, y repetir el envío duplicaría megabytes de base64.',
   {
     entidad: z.enum(['cotizacion', 'pedido', 'venta', 'orden_compra']),
     entidad_id: z.string().describe('id de la cotización / NV / venta / OC'),
@@ -659,7 +678,7 @@ server.tool('parts_adjuntar_documento',
     mime_type: z.string().describe('application/pdf, image/jpeg, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, ...'),
     contenido_base64: z.string().min(16).describe('Contenido del archivo en base64 (acepta data URL)'),
     categoria: z.enum(['oc_cliente', 'respaldo_costos', 'comprobante_pago', 'factura', 'guia_despacho', 'otro'])
-      .describe('oc_cliente habilita crear la NV; respaldo_costos hace que los costos salgan de lo negociado y no de la lista'),
+      .describe('oc_cliente es el respaldo de la OC del cliente (ya no bloquea la NV); respaldo_costos hace que los costos salgan de lo negociado y no de la lista'),
   },
   safe(async (a) => {
     const r = await erp('POST',
@@ -672,9 +691,10 @@ server.tool('parts_adjuntar_documento',
   }));
 
 server.tool('parts_crear_nota_venta',
-  'Crea la NOTA DE VENTA desde una cotización ganada y de paso marca la cotización como aprobada. EXIGE que la cotización tenga adjunta la OC del cliente (categoria oc_cliente): si falta, el ERP responde FALTA_OC_CLIENTE — súbela antes con parts_adjuntar_documento. Dos pasos: vista previa y luego confirmar=true con el "sí" del usuario.',
+  'Crea la NOTA DE VENTA desde una cotización ganada y de paso marca la cotización como aprobada. La OC del cliente se REGISTRA pero ya no bloquea (nov 2026): lo normal es adjuntarla antes con parts_adjuntar_documento (categoria oc_cliente), y si todavía no llega el PDF se puede dejar su referencia escrita en oc_cliente_ref. Dos pasos: vista previa y luego confirmar=true con el "sí" del usuario.',
   {
     cotizacion: z.string().describe('id de la cotización (usa parts_cotizaciones para obtenerlo)'),
+    oc_cliente_ref: z.string().optional().describe('Referencia escrita de la OC del cliente cuando no hay archivo adjunto: N° de OC, cliente y monto neto. Ej: "OC 4512 · Municipalidad de Cerrillos · $3.480.000 neto"'),
     notas: z.string().optional().describe('Ej: "Negocio ganado Mercado Público — ID proceso XXXX"'),
     condicion_pago: z.string().optional(),
     direccion_entrega: z.string().optional(),
@@ -685,7 +705,9 @@ server.tool('parts_crear_nota_venta',
     const cot = await erp('GET', `/api/cotizaciones/${encodeURIComponent(a.cotizacion)}`);
     const avisos = [];
     const docs = rowsOf(await erp('GET', `/api/documentos/cotizacion/${encodeURIComponent(cot.id)}?categoria=oc_cliente`)) || [];
-    if (!docs.length) avisos.push('BLOQUEADO: falta la OC del cliente adjunta a la cotización. Súbela con parts_adjuntar_documento (categoria=oc_cliente) antes de crear la nota de venta.');
+    // La OC del cliente dejó de ser compuerta (2026-11-27): se avisa, no se bloquea.
+    if (!docs.length && !a.oc_cliente_ref) avisos.push('Sin OC del cliente: no hay archivo adjunto a la cotización ni referencia escrita (oc_cliente_ref). La nota de venta se crea igual y queda marcada sin respaldo — súbela después con parts_adjuntar_documento (categoria=oc_cliente).');
+    if (!docs.length && a.oc_cliente_ref) avisos.push('OC del cliente registrada solo como referencia escrita, sin archivo. Adjunta el PDF cuando llegue.');
     const respaldo = rowsOf(await erp('GET', `/api/documentos/cotizacion/${encodeURIComponent(cot.id)}?categoria=respaldo_costos`)) || [];
     if (!respaldo.length) avisos.push('Sin respaldo_costos adjunto: los costos de las líneas sin costo propio saldrán de la lista de precios. Las líneas EXT- conservan el costo estimado de la cotización.');
     if (cot.estado === 'aprobada') avisos.push(`La cotización ya está en estado "${cot.estado}" — verifica que no tenga ya una nota de venta.`);
@@ -695,15 +717,16 @@ server.tool('parts_crear_nota_venta',
       neto: cot.neto, iva: cot.iva, total: cot.total,
       lineas: (cot.items || []).length,
       oc_cliente_adjunta: docs[0]?.nombre_archivo || null,
+      oc_cliente_ref: a.oc_cliente_ref || null,
       origen_costos: respaldo.length ? 'respaldo' : 'lista',
       notas: a.notas || null,
     };
     if (!a.confirmar) {
       return { vista_previa: vista, avisos, aviso: 'NO creada. Pide confirmación al usuario y vuelve a llamar con confirmar=true.' };
     }
-    if (!docs.length) throw new Error(avisos[0]);
 
     const nv = await erp('POST', `/api/pedidos/from-cotizacion/${encodeURIComponent(cot.id)}`, {
+      oc_cliente_ref: a.oc_cliente_ref,
       notas: a.notas, condicion_pago: a.condicion_pago,
       direccion_entrega: a.direccion_entrega, fecha_entrega_programada: a.fecha_entrega_programada,
     });
@@ -720,10 +743,13 @@ server.tool('parts_enviar_a_autorizacion',
     const nv = await erp('GET', `/api/pedidos/${encodeURIComponent(a.nota_venta.trim())}`);
     const avisos = [];
     if (!['pendiente', 'confirmado', 'rechazado'].includes(nv.estado)) avisos.push(`BLOQUEADO: la nota de venta está en "${nv.estado}"; esta vía solo sirve desde pendiente, confirmado o rechazado.`);
-    if (!nv.oc_cliente_doc_id) avisos.push('BLOQUEADO: falta la OC del cliente adjunta.');
-    const vista = { nota_venta: nv.numero, estado: nv.estado, cliente: nv.cliente, total: nv.total };
+    // La OC del cliente ya no bloquea este paso (2026-11-27): solo se advierte.
+    if (!nv.oc_cliente_doc_id && !nv.oc_cliente_ref) avisos.push('Sin respaldo de la OC del cliente (ni archivo ni referencia escrita). Se envía igual.');
+    const vista = { nota_venta: nv.numero, estado: nv.estado, cliente: nv.cliente, total: nv.total,
+      oc_cliente: nv.oc_cliente?.nombre_archivo || nv.oc_cliente_ref || null };
     if (!a.confirmar) return { vista_previa: vista, avisos, aviso: 'NO enviada. Pide confirmación al usuario y vuelve a llamar con confirmar=true.' };
-    if (avisos.length) throw new Error(avisos[0]);
+    const bloqueo = avisos.find(x => x.startsWith('BLOQUEADO'));
+    if (bloqueo) throw new Error(bloqueo);
     await erp('POST', `/api/pedidos/${encodeURIComponent(nv.id)}/enviar-autorizacion`, {});
     bitacora({ accion: 'nv.enviar_autorizacion', nota_venta: nv.numero });
     const v = await verificar(`/api/pedidos/${encodeURIComponent(nv.id)}`, { estado: 'en_autorizacion' });
