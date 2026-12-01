@@ -3176,6 +3176,132 @@ app.post('/api/inspecciones/upload',auth('admin','vendedor','tasador','superviso
 // ── fin INSPECCIONES ──────────────────────────────────────────────────────
 
 
+
+// ===========================================================================
+// AGENDA DE VISITAS -- monitor de sala estilo aeropuerto (nov-2026)
+// La cita vive en su propio campo l.cita y NO usa l.status para el estado del
+// dia: status sigue manejando pipeline/SLA. Guardar una cita si fuerza
+// status='Agendado'. Cada cambio deja nota author:'Sistema' en la bitacora.
+// ===========================================================================
+const CITA_ESTADOS=new Set(['agendada','confirmada','llego','proceso','cerrada','falla','reagendada']);
+const CITA_LABEL={agendada:'Agendada',confirmada:'Confirmada',llego:'Llego a sucursal',proceso:'En negociacion',cerrada:'Venta cerrada',falla:'No asistio',reagendada:'Reagendada'};
+const CITA_ST_ABIERTOS=new Set(['Nuevo','En Proceso','Contactado','Calificado','Seguimiento','Agendado']);
+function esLeadCompra(l){return l.isCompraRmg===true||l.source==='Compramos tu Auto'||l.source==='Compra Directa';}
+// Dia calendario de Santiago (no del proceso, que en Render corre en UTC).
+function santiagoDiaStr(offsetDias){
+  const d=new Date(Date.now()+(offsetDias||0)*86400000);
+  try{return new Intl.DateTimeFormat('en-CA',{timeZone:TZ_NEGOCIO,year:'numeric',month:'2-digit',day:'2-digit'}).format(d);}
+  catch(e){return new Date(d.getTime()-180*60000).toISOString().slice(0,10);}
+}
+function citaFechaOk(s){return /^\d{4}-\d{2}-\d{2}$/.test(String(s||''));}
+function citaHoraOk(s){return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(s||''));}
+function citaFechaCorta(f,h){try{const p=String(f).split('-');return p[2]+'/'+p[1]+' '+h;}catch(e){return f+' '+h;}}
+
+// --- POST /api/leads/:id/cita ---------------------------------------------
+// Dos usos: (a) agendar/reagendar -> body {fecha,hora,patente,vehiculo,link}
+//           (b) cambiar estado del dia -> body {estado,motivo}
+app.post('/api/leads/:id/cita',auth(),async(req,res)=>{
+  const leads=await tRead(F.leads,req.tenant);
+  const idx=leads.findIndex(x=>x.id==req.params.id);
+  if(idx===-1)return res.status(404).json({error:'No encontrado'});
+  const l=leads[idx];
+  if(req.user.role==='vendedor'&&l.assignedTo!==req.user.username)return res.status(403).json({error:'Sin permisos'});
+  if(req.user.role==='tasador'&&!esLeadCompra(l)&&l.assignedTo!==req.user.username)return res.status(403).json({error:'Sin permisos'});
+
+  const b=req.body||{};
+  const quien=req.user.name||req.user.username;
+  const estado=String(b.estado||'agendada');
+  if(!CITA_ESTADOS.has(estado))return res.status(400).json({error:'Estado de cita invalido'});
+  l.notes=Array.isArray(l.notes)?l.notes:[];
+  l.citasPrevias=Array.isArray(l.citasPrevias)?l.citasPrevias:[];
+  const prev=l.cita||null;
+  const nota=(txt)=>l.notes.push({content:txt,author:'Sistema',ts:Date.now()});
+
+  if(b.fecha!==undefined||b.hora!==undefined){
+    // ---- (a) agendar o reagendar -----------------------------------------
+    if(!citaFechaOk(b.fecha))return res.status(400).json({error:'Fecha invalida (YYYY-MM-DD)'});
+    if(!citaHoraOk(b.hora))return res.status(400).json({error:'Hora invalida (HH:MM)'});
+    const esReagenda=!!(prev&&(prev.fecha!==b.fecha||prev.hora!==b.hora));
+    if(esReagenda){
+      l.citasPrevias.push(Object.assign({},prev,{estado:prev.estado==='agendada'||prev.estado==='confirmada'?'reagendada':prev.estado,cerradaAt:new Date().toISOString()}));
+    }
+    l.cita={
+      fecha:String(b.fecha),hora:String(b.hora),
+      patente:String(b.patente||'').toUpperCase().trim(),
+      vehiculo:String(b.vehiculo||'').trim(),
+      link:String(b.link||'').trim(),
+      estado:CITA_ESTADOS.has(String(b.estado||''))&&b.estado!=='agendada'?String(b.estado):'agendada',
+      por:quien,creadaAt:(prev&&prev.creadaAt)||new Date().toISOString(),updatedAt:new Date().toISOString()
+    };
+    const detalle=(l.cita.vehiculo||'Vehiculo por definir')+(l.cita.patente?' ('+l.cita.patente+')':'');
+    nota((esReagenda?'[REAGENDADA] Visita movida a ':'[AGENDADA] Visita ')+citaFechaCorta(l.cita.fecha,l.cita.hora)+' - '+detalle+'. Por: '+quien);
+    if(CITA_ST_ABIERTOS.has(l.status))l.status='Agendado';
+  }else{
+    // ---- (b) cambio de estado del dia ------------------------------------
+    if(!prev)return res.status(400).json({error:'Este lead no tiene una visita agendada'});
+    if((estado==='falla'||estado==='reagendada')&&!String(b.motivo||'').trim())
+      return res.status(400).json({error:'Debes indicar el motivo'});
+    if(estado==='falla'||estado==='reagendada'){
+      l.citasPrevias.push(Object.assign({},prev,{estado:estado,motivo:String(b.motivo).trim(),cerradaAt:new Date().toISOString()}));
+      l.cita=null;
+      if(CITA_ST_ABIERTOS.has(l.status))l.status='Seguimiento';
+      nota('['+CITA_LABEL[estado].toUpperCase()+'] Visita del '+citaFechaCorta(prev.fecha,prev.hora)+'. Motivo: '+String(b.motivo).trim()+'. Por: '+quien);
+    }else{
+      l.cita=Object.assign({},prev,{estado:estado,updatedAt:new Date().toISOString(),porEstado:quien});
+      nota('['+CITA_LABEL[estado].toUpperCase()+'] Visita del '+citaFechaCorta(prev.fecha,prev.hora)+'. Por: '+quien);
+      if(estado==='proceso'&&CITA_ST_ABIERTOS.has(l.status))l.status='Negociación';
+    }
+  }
+  if(String(b.nota||'').trim())l.notes.push({content:String(b.nota).trim(),author:quien,ts:Date.now()});
+  l.alertLevel=calcAlert(l);
+  await tWrite(F.leads,req.tenant,leads);
+  res.json(l);
+});
+
+// --- GET /api/monitor ------------------------------------------------------
+// Lectura publica con token persistente (config.json), pensada para una TV sin
+// login. Devuelve solo lo que puede verse en una pantalla abierta: sin telefono,
+// sin precios, sin notas.
+app.get('/api/monitor',async(req,res)=>{
+  try{
+    const tenant=String(req.query.tenant||'demo_automotora');
+    const cfg=await tRead(F.config,tenant,{});
+    const tok=cfg.monitorToken||process.env.MONITOR_TOKEN||'';
+    if(!tok||String(req.query.t||'')!==String(tok))return res.status(401).json({error:'Token invalido'});
+    const d=String(req.query.d||'hoy');
+    const fecha=d==='manana'?santiagoDiaStr(1):(citaFechaOk(d)?d:santiagoDiaStr(0));
+    const leads=await tRead(F.leads,tenant);
+    const users=await tRead(F.users,tenant,[]);
+    const nom=(u)=>{const x=(users||[]).find(y=>y.username===u);return x?(x.name||u):(u||'Sin asignar');};
+    const citas=(leads||[]).filter(l=>l&&l.cita&&l.cita.fecha===fecha).map(l=>({
+      id:l.id,hora:l.cita.hora||'',tipo:esLeadCompra(l)?'compra':'venta',
+      cliente:l.name||'Cliente',vehiculo:l.cita.vehiculo||'Por definir',
+      patente:l.cita.patente||'',vendedor:nom(l.assignedTo),estado:l.cita.estado||'agendada'
+    })).sort((a,b)=>String(a.hora).localeCompare(String(b.hora)));
+    // Preparacion de autos: solo ventas con patente, agrupadas por auto y
+    // ordenadas por la hora mas temprana en que se necesita.
+    const prep={};
+    citas.filter(x=>x.tipo==='venta'&&x.patente).forEach(x=>{
+      if(!prep[x.patente])prep[x.patente]={patente:x.patente,vehiculo:x.vehiculo,horas:[],clientes:[]};
+      prep[x.patente].horas.push(x.hora);prep[x.patente].clientes.push(x.cliente);
+    });
+    const c=(f)=>citas.filter(f).length;
+    res.json({fecha,generado:new Date().toISOString(),citas,
+      preparacion:Object.keys(prep).map(k=>prep[k]).sort((a,b)=>String(a.horas[0]).localeCompare(String(b.horas[0]))),
+      resumen:{total:citas.length,ventas:c(x=>x.tipo==='venta'),compras:c(x=>x.tipo==='compra'),
+        presentes:c(x=>x.estado==='llego'||x.estado==='proceso'),cerradas:c(x=>x.estado==='cerrada'),
+        fallas:c(x=>x.estado==='falla')}});
+  }catch(e){console.error('[MONITOR]',e.message);res.status(500).json({error:'Error interno'});}
+});
+
+// --- GET /api/monitor/token ------------------------------------------------
+// Crea el token la primera vez y devuelve la URL para pegar en la TV.
+app.get('/api/monitor/token',auth('admin','supervisor'),async(req,res)=>{
+  const cfg=await tRead(F.config,req.tenant,{});
+  if(!cfg.monitorToken){cfg.monitorToken=crypto.randomBytes(12).toString('hex');await tWrite(F.config,req.tenant,cfg);}
+  res.json({token:cfg.monitorToken,url:'/monitor.html?t='+cfg.monitorToken+'&tenant='+req.tenant});
+});
+
 app.use(express.static(path.join(__dirname,'public')));
 app.get('/tmp-media/:name', (req, res) => {
   const fp = require('path').join('/tmp', req.params.name);

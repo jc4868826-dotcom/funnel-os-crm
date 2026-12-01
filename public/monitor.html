@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RMG Autos · Monitor de Agenda</title>
+<link rel="icon" href="/icon-192.svg">
+<style>
+:root{
+  --bg:#07142B; --row:#0E2748; --row2:#0C2240; --ac:#0F7AE5; --tx:#EAF2FB; --tm:#7E9AC0; --bd:#1B3A62;
+  --ok:#22C55E; --warn:#F59E0B; --bad:#EF4444; --neg:#A855F7; --conf:#06B6D4; --compra:#F0A33C;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--tx);font-family:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased;display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 22px;
+  background:linear-gradient(180deg,#0B1F3A,#081831);border-bottom:1px solid var(--bd)}
+.brand{display:flex;align-items:baseline;gap:12px;min-width:0}
+.brand b{font-size:clamp(16px,1.6vw,24px);font-weight:800;letter-spacing:.02em}
+.brand span{font-size:10px;font-weight:700;letter-spacing:.18em;color:var(--tm);text-transform:uppercase;white-space:nowrap}
+.tabs{display:flex;gap:6px;background:#06101F;border:1px solid var(--bd);border-radius:999px;padding:4px}
+.tab{border:0;background:transparent;color:var(--tm);font:inherit;font-size:clamp(11px,1vw,14px);font-weight:700;
+  letter-spacing:.1em;text-transform:uppercase;padding:8px 18px;border-radius:999px;cursor:pointer}
+.tab.on{background:var(--ac);color:#fff}
+.clock{text-align:right;line-height:1}
+.clock .h{font-size:clamp(22px,2.6vw,40px);font-weight:200;font-variant-numeric:tabular-nums}
+.clock .d{font-size:10px;font-weight:700;letter-spacing:.14em;color:var(--tm);text-transform:uppercase;margin-top:4px}
+.kpis{display:flex;gap:1px;background:var(--bd)}
+.kpi{flex:1;background:#09192F;padding:10px 16px}
+.kpi i{display:block;font-size:9.5px;font-weight:700;letter-spacing:.14em;color:var(--tm);text-transform:uppercase;font-style:normal}
+.kpi b{font-size:clamp(18px,2vw,30px);font-weight:300;font-variant-numeric:tabular-nums}
+main{flex:1;overflow-y:auto;padding:0 10px}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+thead th{font-size:9.5px;font-weight:700;letter-spacing:.16em;color:var(--tm);text-transform:uppercase;
+  text-align:left;padding:12px 14px;border-bottom:1px solid var(--bd);position:sticky;top:0;background:var(--bg)}
+tbody tr{background:var(--row);border-bottom:1px solid #09192F}
+tbody tr:nth-child(even){background:var(--row2)}
+tbody tr.past{opacity:.38}
+tbody tr.next{box-shadow:inset 4px 0 0 var(--ac);animation:pulse 2.4s infinite}
+@keyframes pulse{0%,100%{background:var(--row)}50%{background:#123563}}
+td{padding:14px;font-size:clamp(13px,1.35vw,22px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+td.hora{font-weight:300;font-size:clamp(18px,2.1vw,34px);font-variant-numeric:tabular-nums}
+td.pat{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-weight:700;letter-spacing:.08em}
+td.cli{font-weight:600}
+.flag{display:inline-block;padding:5px 12px;border-radius:5px;font-size:clamp(9.5px,.9vw,13px);font-weight:800;
+  letter-spacing:.12em;text-transform:uppercase}
+.f-venta{background:rgba(15,122,229,.18);color:#6FB6FF;box-shadow:inset 0 0 0 1px rgba(15,122,229,.55)}
+.f-compra{background:rgba(240,163,60,.16);color:#F7C27E;box-shadow:inset 0 0 0 1px rgba(240,163,60,.5)}
+.st{display:inline-flex;align-items:center;gap:9px;font-size:clamp(11px,1.1vw,17px);font-weight:700}
+.dot{width:11px;height:11px;border-radius:50%;flex:0 0 auto}
+.st.agendada{color:#9FB6D4} .st.agendada .dot{background:#5C7CA3}
+.st.confirmada{color:#6FE3F5} .st.confirmada .dot{background:var(--conf);box-shadow:0 0 10px var(--conf)}
+.st.llego{color:#7BEFA5} .st.llego .dot{background:var(--ok);box-shadow:0 0 12px var(--ok)}
+.st.proceso{color:#D8B4FE} .st.proceso .dot{background:var(--neg);box-shadow:0 0 12px var(--neg)}
+.st.cerrada{color:#86EFAC} .st.cerrada .dot{background:var(--ok);box-shadow:0 0 16px var(--ok)}
+.st.reagendada{color:#FCD34D} .st.reagendada .dot{background:var(--warn);box-shadow:0 0 10px var(--warn)}
+.st.falla{color:#FCA5A5} .st.falla .dot{background:var(--bad);box-shadow:0 0 10px var(--bad)}
+.prep{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;padding:16px 4px}
+.card{background:var(--row);border:1px solid var(--bd);border-left:4px solid var(--ac);border-radius:10px;padding:14px 16px}
+.card .p{font-family:ui-monospace,Menlo,monospace;font-size:clamp(16px,1.6vw,24px);font-weight:700;letter-spacing:.08em}
+.card .v{font-size:13px;color:var(--tx);margin-top:4px}
+.card .h{font-size:12px;color:var(--warn);font-weight:700;margin-top:8px;letter-spacing:.06em}
+.card .c{font-size:11px;color:var(--tm);margin-top:4px}
+.card.urg{border-left-color:var(--warn)}
+footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  padding:12px 22px;background:#06101F;border-top:1px solid var(--bd)}
+.leg{display:flex;gap:18px;flex-wrap:wrap}
+.leg div{display:flex;align-items:center;gap:7px;font-size:10.5px;font-weight:700;letter-spacing:.08em;color:var(--tm);text-transform:uppercase}
+.live{display:flex;align-items:center;gap:8px;font-size:10.5px;font-weight:700;letter-spacing:.1em;color:var(--tm);text-transform:uppercase}
+.live i{width:8px;height:8px;border-radius:50%;background:var(--ok);animation:blink 1.6s infinite}
+.live.off i{background:var(--bad);animation:none}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.empty{padding:60px;text-align:center;color:var(--tm);font-size:14px;letter-spacing:.06em}
+@media(max-width:820px){.col-hide{display:none}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand"><b id="biz">RMG AUTOS</b><span>Monitor de agenda</span></div>
+  <div class="tabs">
+    <button class="tab on" data-d="hoy">Hoy</button>
+    <button class="tab" data-d="manana">Mañana</button>
+    <button class="tab" data-v="prep">Preparación</button>
+  </div>
+  <div class="clock"><div class="h" id="clk">--:--</div><div class="d" id="fecha"></div></div>
+</header>
+
+<div class="kpis">
+  <div class="kpi"><i>Agendados</i><b id="k1">—</b></div>
+  <div class="kpi"><i>Ventas</i><b id="k2">—</b></div>
+  <div class="kpi"><i>Compras</i><b id="k3">—</b></div>
+  <div class="kpi"><i>Presentes</i><b id="k4">—</b></div>
+  <div class="kpi"><i>Cerradas</i><b id="k5">—</b></div>
+  <div class="kpi"><i>No asistió</i><b id="k6">—</b></div>
+</div>
+
+<main>
+  <table id="tabla">
+    <thead><tr>
+      <th style="width:9%">Hora</th><th style="width:11%">Tipo</th><th style="width:20%">Cliente</th>
+      <th style="width:22%">Vehículo</th><th style="width:11%">Patente</th>
+      <th style="width:13%" class="col-hide">Ejecutivo</th><th style="width:14%">Estado</th>
+    </tr></thead>
+    <tbody id="tb"></tbody>
+  </table>
+  <div class="prep" id="prep" style="display:none"></div>
+  <div class="empty" id="empty" style="display:none">Sin citas agendadas para este día</div>
+</main>
+
+<footer>
+  <div class="leg">
+    <div><span class="dot" style="background:#5C7CA3"></span>Agendada</div>
+    <div><span class="dot" style="background:var(--conf)"></span>Confirmada</div>
+    <div><span class="dot" style="background:var(--ok)"></span>Llegó / Vendido</div>
+    <div><span class="dot" style="background:var(--neg)"></span>En negociación</div>
+    <div><span class="dot" style="background:var(--warn)"></span>Reagendada</div>
+    <div><span class="dot" style="background:var(--bad)"></span>No asistió</div>
+  </div>
+  <div class="live" id="live"><i></i><span id="upd">Conectando…</span></div>
+</footer>
+
+<script>
+(function(){
+  var Q=new URLSearchParams(location.search);
+  var TOKEN=Q.get('t')||'';
+  var TENANT=Q.get('tenant')||'demo_automotora';
+  var ROT=Q.get('rot')==='1';          // rota Hoy/Mañana cada 30 s
+  var REFRESH=20000;
+  var dia=(Q.get('d')==='manana')?'manana':'hoy';
+  var vista='sala';
+  var DATA={citas:[],preparacion:[],resumen:{}};
+  var ultimaOk=0;
+
+  var LBL={agendada:'Agendada',confirmada:'Confirmada',llego:'Llegó',proceso:'En negociación',
+           cerrada:'Vendido',reagendada:'Reagendada',falla:'No asistió'};
+  var $=function(id){return document.getElementById(id);};
+  var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+    return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]);});};
+
+  function pintar(){
+    var rows=DATA.citas||[], r=DATA.resumen||{};
+    $('k1').textContent=r.total!=null?r.total:'—'; $('k2').textContent=r.ventas!=null?r.ventas:'—';
+    $('k3').textContent=r.compras!=null?r.compras:'—'; $('k4').textContent=r.presentes!=null?r.presentes:'—';
+    $('k5').textContent=r.cerradas!=null?r.cerradas:'—'; $('k6').textContent=r.fallas!=null?r.fallas:'—';
+
+    if(vista==='prep'){
+      $('tabla').style.display='none'; $('prep').style.display='grid';
+      var pr=DATA.preparacion||[];
+      $('empty').style.display=pr.length?'none':'block';
+      $('empty').textContent='Sin autos que preparar para este día';
+      $('prep').innerHTML=pr.map(function(p,i){
+        return '<div class="card'+(i<2?' urg':'')+'">'
+          +'<div class="p">'+esc(p.patente)+'</div>'
+          +'<div class="v">'+esc(p.vehiculo||'')+'</div>'
+          +'<div class="h">Listo antes de '+esc(p.horas[0])+(p.horas.length>1?' · '+p.horas.length+' visitas':'')+'</div>'
+          +'<div class="c">'+esc(p.clientes.join(' · '))+'</div></div>';
+      }).join('');
+      return;
+    }
+    $('tabla').style.display=''; $('prep').style.display='none';
+    $('empty').textContent='Sin citas agendadas para este día';
+    $('empty').style.display=rows.length?'none':'block';
+
+    var now=new Date(), nowMin=now.getHours()*60+now.getMinutes(), nextIdx=-1;
+    if(dia==='hoy'){
+      for(var i=0;i<rows.length;i++){
+        var m=+String(rows[i].hora).slice(0,2)*60 + +String(rows[i].hora).slice(3);
+        if(m>=nowMin&&(rows[i].estado==='agendada'||rows[i].estado==='confirmada')){nextIdx=i;break;}
+      }
+    }
+    $('tb').innerHTML=rows.map(function(x,i){
+      var m=+String(x.hora).slice(0,2)*60 + +String(x.hora).slice(3);
+      var past=dia==='hoy'&&m<nowMin&&(x.estado==='agendada'||x.estado==='confirmada');
+      return '<tr class="'+(past?'past':'')+(i===nextIdx?' next':'')+'">'
+        +'<td class="hora">'+esc(x.hora)+'</td>'
+        +'<td><span class="flag '+(x.tipo==='venta'?'f-venta':'f-compra')+'">'+esc(x.tipo)+'</span></td>'
+        +'<td class="cli">'+esc(x.cliente)+'</td>'
+        +'<td>'+esc(x.vehiculo)+'</td>'
+        +'<td class="pat">'+esc(x.patente||'—')+'</td>'
+        +'<td class="col-hide">'+esc(x.vendedor)+'</td>'
+        +'<td><span class="st '+esc(x.estado)+'"><span class="dot"></span>'+(LBL[x.estado]||x.estado)+'</span></td>'
+        +'</tr>';
+    }).join('');
+  }
+
+  function cargar(){
+    if(!TOKEN){$('upd').textContent='Falta el token en la URL';$('live').classList.add('off');return;}
+    fetch('/api/monitor?d='+dia+'&t='+encodeURIComponent(TOKEN)+'&tenant='+encodeURIComponent(TENANT),{cache:'no-store'})
+      .then(function(r){if(!r.ok)throw new Error(r.status===401?'Token inválido':'HTTP '+r.status);return r.json();})
+      .then(function(j){
+        DATA=j; ultimaOk=Date.now();
+        $('live').classList.remove('off');
+        $('upd').textContent='En vivo · '+new Date().toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});
+        pintar();
+      })
+      .catch(function(e){
+        // No se borra la pantalla: se mantiene lo último bueno y se avisa.
+        $('live').classList.add('off');
+        var mins=ultimaOk?Math.round((Date.now()-ultimaOk)/60000):null;
+        $('upd').textContent=(String(e.message).indexOf('Token')>-1)?'Token inválido'
+          :('Sin conexión'+(mins!=null?' · últimos datos hace '+mins+' min':''));
+      });
+  }
+
+  function reloj(){
+    var d=new Date();
+    $('clk').textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+    var base=(dia==='manana')?new Date(d.getTime()+864e5):d;
+    $('fecha').textContent=base.toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long'});
+  }
+
+  [].forEach.call(document.querySelectorAll('.tab'),function(b){
+    b.addEventListener('click',function(){
+      [].forEach.call(document.querySelectorAll('.tab'),function(x){x.classList.remove('on');});
+      b.classList.add('on');
+      if(b.dataset.v==='prep'){vista='prep';}
+      else{vista='sala';dia=b.dataset.d;}
+      reloj();pintar();cargar();
+    });
+  });
+
+  reloj();pintar();cargar();
+  setInterval(reloj,1000);
+  setInterval(cargar,REFRESH);
+  setInterval(function(){if(vista==='sala')pintar();},60000); // recalcula "próxima" y pasadas
+  if(ROT)setInterval(function(){
+    if(vista!=='sala')return;
+    dia=(dia==='hoy')?'manana':'hoy';
+    [].forEach.call(document.querySelectorAll('.tab'),function(x){
+      x.classList.toggle('on',x.dataset.d===dia);});
+    reloj();cargar();
+  },30000);
+})();
+</script>
+</body>
+</html>
