@@ -3304,48 +3304,83 @@ app.post('/api/leads/:id/cita/preparado',auth(),async(req,res)=>{
 });
 
 // --- GET /api/monitor ------------------------------------------------------
-// Lectura publica con token persistente (config.json), pensada para una TV sin
-// login. Devuelve solo lo que puede verse en una pantalla abierta: sin telefono,
-// sin precios, sin notas.
+// Lectura del tablero. Dos vias de acceso: token de la TV (solo lectura) o sesion
+// del CRM. Incluye las citas vigentes y tambien las archivadas (no asistidas y
+// reagendadas) para que el dia quede completo y no se borre lo que paso.
 app.get('/api/monitor',async(req,res)=>{
   try{
-    // Dos vias de acceso: token de la TV (solo lectura) o sesion del CRM.
     const sess=sessions.get(req.header('X-Auth-Token')||'');
     const tenant=sess?sess.tenant:String(req.query.tenant||'demo_automotora');
     const cfg=await tRead(F.config,tenant,{});
     const tok=cfg.monitorToken||process.env.MONITOR_TOKEN||'';
     if(!sess&&(!tok||String(req.query.t||'')!==String(tok)))return res.status(401).json({error:'Token invalido'});
-    const d=String(req.query.d||'hoy');
-    const fecha=d==='manana'?santiagoDiaStr(1):(citaFechaOk(d)?d:santiagoDiaStr(0));
+
+    // Rango de fechas: desde/hasta mandan; si no, el atajo d=ayer|hoy|manana|YYYY-MM-DD
+    let desde,hasta,rango=false;
+    if(citaFechaOk(req.query.desde)||citaFechaOk(req.query.hasta)){
+      desde=citaFechaOk(req.query.desde)?String(req.query.desde):'0000-01-01';
+      hasta=citaFechaOk(req.query.hasta)?String(req.query.hasta):'9999-12-31';
+      rango=desde!==hasta;
+    }else{
+      const d=String(req.query.d||'hoy');
+      const f=d==='manana'?santiagoDiaStr(1):(d==='ayer'?santiagoDiaStr(-1):(citaFechaOk(d)?d:santiagoDiaStr(0)));
+      desde=hasta=f;
+    }
+    const fVend=String(req.query.vendedor||'').trim();
+    const fEst=String(req.query.estado||'').trim();
+
     const leads=await tRead(F.leads,tenant);
     const users=await tRead(F.users,tenant,[]);
     const nom=(u)=>{const x=(users||[]).find(y=>y.username===u);return x?(x.name||u):(u||'Sin asignar');};
-    const citas=(leads||[]).filter(l=>l&&l.cita&&l.cita.fecha===fecha).map(l=>({
-      id:l.id,hora:l.cita.hora||'',tipo:esLeadCompra(l)?'compra':'venta',
-      cliente:l.name||'Cliente',vehiculo:l.cita.vehiculo||'Por definir',
-      patente:l.cita.patente||'',vendedor:nom(l.assignedTo),vendedorUser:l.assignedTo||'',
-      estado:l.cita.estado||'agendada',
-      creadaAt:l.cita.creadaAt||'',agendoPor:l.cita.por||'',
-      preparado:!!(l.cita.preparado&&l.cita.preparado.ok),
-      preparadoPor:(l.cita.preparado&&l.cita.preparado.por)||'',
-      preparadoTs:(l.cita.preparado&&l.cita.preparado.ts)||0
-    })).sort((a,b)=>String(a.hora).localeCompare(String(b.hora)));
-    // Preparacion de autos: solo ventas con patente, agrupadas por auto y
-    // ordenadas por la hora mas temprana en que se necesita.
-    const prep={};
-    citas.filter(x=>x.tipo==='venta'&&x.patente).forEach(x=>{
-      if(!prep[x.patente])prep[x.patente]={patente:x.patente,vehiculo:x.vehiculo,horas:[],clientes:[],preparado:false,ids:[],creadaAt:'',preparadoTs:0,preparadoPor:''};
-      prep[x.patente].horas.push(x.hora);prep[x.patente].clientes.push(x.cliente);prep[x.patente].ids.push(x.id);
-      // creadaAt del grupo = el agendamiento mas reciente (el que deja menos tiempo de preparacion)
-      if(x.creadaAt&&x.creadaAt>prep[x.patente].creadaAt)prep[x.patente].creadaAt=x.creadaAt;
-      if(x.preparado){prep[x.patente].preparado=true;prep[x.patente].preparadoTs=x.preparadoTs||0;prep[x.patente].preparadoPor=x.preparadoPor||'';}
+
+    const filas=[];
+    (leads||[]).forEach(l=>{
+      if(!l)return;
+      const add=(c,arch)=>{
+        if(!c||!c.fecha||c.fecha<desde||c.fecha>hasta)return;
+        filas.push({
+          id:l.id,fecha:c.fecha,hora:c.hora||'',tipo:esLeadCompra(l)?'compra':'venta',
+          cliente:l.name||'Cliente',vehiculo:c.vehiculo||'Por definir',patente:c.patente||'',
+          vendedor:nom(l.assignedTo),vendedorUser:l.assignedTo||'',
+          estado:c.estado||'agendada',archivada:!!arch,motivo:c.motivo||'',
+          creadaAt:c.creadaAt||'',agendoPor:c.por||'',
+          preparado:!!(c.preparado&&c.preparado.ok),
+          preparadoPor:(c.preparado&&c.preparado.por)||'',
+          preparadoTs:(c.preparado&&c.preparado.ts)||0
+        });
+      };
+      add(l.cita,false);
+      (Array.isArray(l.citasPrevias)?l.citasPrevias:[]).forEach(c=>add(c,true));
     });
+
+    const citas=filas
+      .filter(x=>!fVend||x.vendedorUser===fVend)
+      .filter(x=>!fEst||x.estado===fEst)
+      .sort((a2,b2)=>(a2.fecha+a2.hora).localeCompare(b2.fecha+b2.hora));
+
+    // Preparacion: solo ventas vigentes con patente, agrupadas por auto.
+    const prep={};
+    citas.filter(x=>!x.archivada&&x.tipo==='venta'&&x.patente).forEach(x=>{
+      if(!prep[x.patente])prep[x.patente]={patente:x.patente,vehiculo:x.vehiculo,horas:[],clientes:[],preparado:false,ids:[],creadaAt:'',preparadoTs:0,preparadoPor:''};
+      const p=prep[x.patente];
+      p.horas.push(x.hora);p.clientes.push(x.cliente);p.ids.push(x.id);
+      // creadaAt del grupo = el agendamiento mas reciente (el que deja menos margen)
+      if(x.creadaAt&&x.creadaAt>p.creadaAt)p.creadaAt=x.creadaAt;
+      if(x.preparado){p.preparado=true;p.preparadoTs=x.preparadoTs||0;p.preparadoPor=x.preparadoPor||'';}
+    });
+
     const c=(f)=>citas.filter(f).length;
-    res.json({fecha,generado:new Date().toISOString(),citas,
-      preparacion:Object.keys(prep).map(k=>prep[k]).sort((a,b)=>String(a.horas[0]).localeCompare(String(b.horas[0]))),
+    const vendedores=(users||[])
+      .filter(u=>u&&u.username&&['vendedor','vendedor_jr','tasador','admin','supervisor'].indexOf(u.role)>-1)
+      .map(u=>({user:u.username,name:u.name||u.username}))
+      .sort((x,y)=>x.name.localeCompare(y.name));
+
+    res.json({fecha:desde,desde,hasta,rango,generado:new Date().toISOString(),citas,vendedores,
+      preparacion:Object.keys(prep).map(k=>prep[k]).sort((x,y)=>String(x.horas[0]).localeCompare(String(y.horas[0]))),
       resumen:{total:citas.length,ventas:c(x=>x.tipo==='venta'),compras:c(x=>x.tipo==='compra'),
         presentes:c(x=>x.estado==='llego'||x.estado==='proceso'),cerradas:c(x=>x.estado==='cerrada'),
-        fallas:c(x=>x.estado==='falla')}});
+        fallas:c(x=>x.estado==='falla'),reagendadas:c(x=>x.estado==='reagendada'),
+        listos:c(x=>x.preparado)}});
   }catch(e){console.error('[MONITOR]',e.message);res.status(500).json({error:'Error interno'});}
 });
 

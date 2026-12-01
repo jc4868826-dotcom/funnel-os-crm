@@ -26,6 +26,16 @@ header{display:flex;align-items:center;justify-content:space-between;gap:16px;pa
 .clock{text-align:right;line-height:1}
 .clock .h{font-size:clamp(20px,2.4vw,36px);font-weight:200;font-variant-numeric:tabular-nums}
 .clock .d{font-size:9.5px;font-weight:700;letter-spacing:.13em;color:var(--tm);text-transform:uppercase;margin-top:4px}
+.filtros{display:none;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 20px;background:#09192F;border-bottom:1px solid var(--bd)}
+.filtros.show{display:flex}
+.filtros label{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:700;letter-spacing:.12em;
+  color:var(--tm);text-transform:uppercase}
+.filtros select,.filtros input{padding:6px 9px;background:#06101F;border:1px solid var(--bd);color:var(--tx);
+  border-radius:6px;font-size:12px;font-family:inherit;color-scheme:dark;text-transform:none;letter-spacing:normal}
+.filtros button{padding:7px 14px;border-radius:6px;border:0;background:var(--ac);color:#fff;font-size:12px;
+  font-weight:700;cursor:pointer;font-family:inherit}
+.filtros button.sec{background:transparent;border:1px solid var(--bd);color:var(--tm)}
+.filtros span{font-size:11px;color:var(--tm);font-weight:600}
 .kpis{display:flex;gap:1px;background:var(--bd)}
 .kpi{flex:1;background:#09192F;padding:9px 14px}
 .kpi i{display:block;font-size:9px;font-weight:700;letter-spacing:.13em;color:var(--tm);text-transform:uppercase;font-style:normal}
@@ -108,12 +118,32 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:14px;fl
 <header>
   <div class="brand"><b>RMG AUTOS</b><span id="modoTag">Monitor de agenda</span></div>
   <div class="tabs">
+    <button class="tab" data-d="ayer">Ayer</button>
     <button class="tab on" data-d="hoy">Hoy</button>
     <button class="tab" data-d="manana">Mañana</button>
     <button class="tab" data-v="prep">Preparación</button>
   </div>
   <div class="clock"><div class="h" id="clk">--:--</div><div class="d" id="fecha"></div></div>
 </header>
+
+<div class="filtros" id="filtros">
+  <label>Vendedor <select id="fVend"><option value="">Todos</option></select></label>
+  <label>Estado <select id="fEst">
+    <option value="">Todos</option>
+    <option value="agendada">Agendada</option>
+    <option value="confirmada">Confirmada</option>
+    <option value="llego">Llegó</option>
+    <option value="proceso">En negociación</option>
+    <option value="cerrada">Venta cerrada</option>
+    <option value="falla">No asistió</option>
+    <option value="reagendada">Reagendada</option>
+  </select></label>
+  <label>Desde <input type="date" id="fDesde"></label>
+  <label>Hasta <input type="date" id="fHasta"></label>
+  <button id="fAplicar">Aplicar</button>
+  <button id="fLimpiar" class="sec">Limpiar</button>
+  <span id="fResumen"></span>
+</div>
 
 <div class="kpis">
   <div class="kpi"><i>Agendados</i><b id="k1">—</b></div>
@@ -127,6 +157,7 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:14px;fl
 <main>
   <table id="tabla">
     <thead><tr>
+      <th style="width:8%;display:none" id="thFecha">Fecha</th>
       <th style="width:9%">Hora</th><th style="width:9%">Tipo</th><th style="width:16%">Cliente</th>
       <th style="width:19%">Vehículo</th><th style="width:10%">Patente</th>
       <th style="width:11%">Auto</th>
@@ -167,8 +198,9 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:14px;fl
   var SESS=CRM?(localStorage.getItem('ft')||''):'';
   var TENANT=Q.get('tenant')||localStorage.getItem('ftn')||'demo_automotora';
   var ROT=Q.get('rot')==='1';
-  var dia=(Q.get('d')==='manana')?'manana':'hoy';
+  var dia=['manana','ayer'].indexOf(Q.get('d'))>-1?Q.get('d'):'hoy';
   var vista='sala';
+  var FIL={vendedor:'',estado:'',desde:'',hasta:''};
   var DATA={citas:[],preparacion:[],resumen:{}};
   var ME=null, ultimaOk=0, SEL=null, PEND=null;
 
@@ -181,13 +213,30 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:14px;fl
   var hdr=function(){var h={'Content-Type':'application/json'};if(SESS)h['X-Auth-Token']=SESS;return h;};
 
   function puedeEstado(x){
-    if(!CRM||!ME)return false;
+    if(!CRM||!ME||x.archivada)return false;
     if(ME.role==='admin'||ME.role==='supervisor')return true;
     if(ME.role==='preparador')return false;
     return x.vendedorUser===ME.username;
   }
   function puedePreparar(x){
-    return !!(CRM&&ME&&x.tipo==='venta'&&x.patente);
+    return !!(CRM&&ME&&!x.archivada&&x.tipo==='venta'&&x.patente);
+  }
+  function qs(){
+    var p=[];
+    if(FIL.desde||FIL.hasta){
+      if(FIL.desde)p.push('desde='+FIL.desde);
+      if(FIL.hasta)p.push('hasta='+FIL.hasta);
+    }else p.push('d='+dia);
+    if(FIL.vendedor)p.push('vendedor='+encodeURIComponent(FIL.vendedor));
+    if(FIL.estado)p.push('estado='+encodeURIComponent(FIL.estado));
+    return p.join('&');
+  }
+  function pintarVendedores(){
+    var s=$('fVend');if(!s||s.options.length>1||!DATA.vendedores)return;
+    DATA.vendedores.forEach(function(v){
+      var o=document.createElement('option');o.value=v.user;o.textContent=v.name;s.appendChild(o);
+    });
+    s.value=FIL.vendedor;
   }
 
   function minutos(h){return (+String(h).slice(0,2))*60 + (+String(h).slice(3));}
@@ -216,6 +265,8 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:14px;fl
     $('k1').textContent=r.total!=null?r.total:'—'; $('k2').textContent=r.ventas!=null?r.ventas:'—';
     $('k3').textContent=r.compras!=null?r.compras:'—'; $('k4').textContent=r.presentes!=null?r.presentes:'—';
     $('k5').textContent=r.cerradas!=null?r.cerradas:'—'; $('k6').textContent=r.fallas!=null?r.fallas:'—';
+    if($('fResumen'))$('fResumen').textContent=r.total==null?'':
+      (r.total+' citas · '+(r.listos||0)+' autos listos · '+(r.reagendadas||0)+' reagendadas');
 
     if(vista==='prep'){
       $('tabla').style.display='none'; $('prepWrap').style.display='grid';
@@ -254,14 +305,16 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:14px;fl
     $('empty').textContent='Sin citas agendadas para este día';
     $('empty').style.display=rows.length?'none':'block';
 
+    var hoyStr=new Date().toLocaleDateString('en-CA');
+    $('thFecha').style.display=DATA.rango?'':'none';
     var now=new Date(), nowMin=now.getHours()*60+now.getMinutes(), nextIdx=-1;
-    if(dia==='hoy')for(var i=0;i<rows.length;i++){
+    if(dia==='hoy'&&!DATA.rango)for(var i=0;i<rows.length;i++){
       if(minutos(rows[i].hora)>=nowMin&&(rows[i].estado==='agendada'||rows[i].estado==='confirmada')){nextIdx=i;break;}
     }
     $('tb').innerHTML=rows.map(function(x,i){
-      var esperando=(x.estado==='agendada'||x.estado==='confirmada');
-      var tarde=dia==='hoy'&&esperando?nowMin-minutos(x.hora):-1;
-      var cls=FIN[x.estado]?'fin':'';
+      var esperando=(x.estado==='agendada'||x.estado==='confirmada')&&!x.archivada;
+      var tarde=(x.fecha===hoyStr)&&esperando?nowMin-minutos(x.hora):-1;
+      var cls=(FIN[x.estado]||x.archivada)?'fin':'';
       if(tarde>=20)cls='vlate'; else if(tarde>=1)cls='late'; else if(i===nextIdx)cls='next';
       if(CRM&&(puedeEstado(x)||puedePreparar(x)))cls+=' clic';
       var av=textoAnticip(anticipacion(x));
@@ -275,6 +328,7 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:14px;fl
         prep='<span class="prepTag no">⏳ Pendiente</span>'+(av?'<span class="sub w">'+av+'</span>':'');
       }
       return '<tr class="'+cls+'" data-i="'+i+'">'
+        +(DATA.rango?'<td>'+esc(String(x.fecha).slice(8)+'/'+String(x.fecha).slice(5,7))+'</td>':'')
         +'<td class="hora">'+esc(x.hora)
           +(tarde>=1?'<span class="atraso'+(tarde>=20?' r':'')+'">Atrasada '+tarde+' min</span>':'')+'</td>'
         +'<td><span class="flag '+(x.tipo==='venta'?'f-venta':'f-compra')+'">'+esc(x.tipo)+'</span></td>'
@@ -284,7 +338,8 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:14px;fl
         +'<td class="pat">'+esc(x.patente||'—')+'</td>'
         +'<td>'+prep+'</td>'
         +'<td class="col-hide">'+esc(x.vendedor)+'</td>'
-        +'<td><span class="st '+esc(x.estado)+'"><span class="dot"></span>'+(LBL[x.estado]||x.estado)+'</span></td>'
+        +'<td><span class="st '+esc(x.estado)+'"><span class="dot"></span>'+(LBL[x.estado]||x.estado)+'</span>'
+          +(x.motivo?'<span class="sub">'+esc(x.motivo)+'</span>':'')+'</td>'
         +'</tr>';
     }).join('');
     if(CRM&&ME)Array.prototype.forEach.call($('tb').querySelectorAll('tr[data-i]'),function(tr){
@@ -337,10 +392,10 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:14px;fl
     var url,opts={cache:'no-store'};
     if(CRM){
       if(!SESS){$('upd').textContent='Abre el monitor desde el CRM';$('live').classList.add('off');return;}
-      url='/api/monitor?d='+dia; opts.headers={'X-Auth-Token':SESS};
+      url='/api/monitor?'+qs(); opts.headers={'X-Auth-Token':SESS};
     }else{
       if(!TOKEN){$('upd').textContent='Falta el token en la URL';$('live').classList.add('off');return;}
-      url='/api/monitor?d='+dia+'&t='+encodeURIComponent(TOKEN)+'&tenant='+encodeURIComponent(TENANT);
+      url='/api/monitor?'+qs()+'&t='+encodeURIComponent(TOKEN)+'&tenant='+encodeURIComponent(TENANT);
     }
     fetch(url,opts)
       .then(function(r){if(!r.ok)throw new Error(r.status===401?'Sesión inválida':'HTTP '+r.status);return r.json();})
@@ -348,7 +403,7 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:14px;fl
         DATA=j; ultimaOk=Date.now();
         $('live').classList.remove('off');
         $('upd').textContent=(CRM?'CRM · ':'En vivo · ')+new Date().toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});
-        pintar();
+        pintarVendedores();reloj();pintar();
       })
       .catch(function(e){
         $('live').classList.add('off');
@@ -361,7 +416,12 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:14px;fl
   function reloj(){
     var d=new Date();
     $('clk').textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
-    var base=(dia==='manana')?new Date(d.getTime()+864e5):d;
+    if(DATA.rango){
+      $('fecha').textContent=String(DATA.desde||'')+'  a  '+String(DATA.hasta||'');
+      return;
+    }
+    var off=dia==='manana'?864e5:(dia==='ayer'?-864e5:0);
+    var base=new Date(d.getTime()+off);
     $('fecha').textContent=base.toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long'});
   }
 
@@ -375,10 +435,39 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:14px;fl
     b.addEventListener('click',function(){
       Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(x){x.classList.remove('on');});
       b.classList.add('on');
-      if(b.dataset.v==='prep')vista='prep'; else {vista='sala';dia=b.dataset.d;}
+      if(b.dataset.v==='prep')vista='prep';
+      else {
+        vista='sala';dia=b.dataset.d;
+        // Un dia concreto manda sobre el rango desde/hasta
+        FIL.desde='';FIL.hasta='';
+        if($('fDesde')){$('fDesde').value='';$('fHasta').value='';}
+      }
       cerrar();reloj();pintar();cargar();
     });
   });
+
+  // Barra de filtros: solo dentro del CRM. La TV va limpia.
+  if(CRM){
+    $('filtros').classList.add('show');
+    $('fAplicar').addEventListener('click',function(){
+      FIL.vendedor=$('fVend').value;FIL.estado=$('fEst').value;
+      FIL.desde=$('fDesde').value;FIL.hasta=$('fHasta').value;
+      if(FIL.desde||FIL.hasta){
+        if(!FIL.desde)FIL.desde=FIL.hasta;
+        if(!FIL.hasta)FIL.hasta=FIL.desde;
+        Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(x){x.classList.remove('on');});
+      }
+      vista='sala';cerrar();cargar();
+    });
+    $('fLimpiar').addEventListener('click',function(){
+      FIL={vendedor:'',estado:'',desde:'',hasta:''};
+      $('fVend').value='';$('fEst').value='';$('fDesde').value='';$('fHasta').value='';
+      dia='hoy';vista='sala';
+      Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(x){
+        x.classList.toggle('on',x.dataset.d==='hoy');});
+      cerrar();reloj();cargar();
+    });
+  }
 
   if(CRM&&SESS){
     $('modoTag').textContent='Monitor de agenda · modo CRM';
