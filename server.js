@@ -3323,15 +3323,30 @@ app.get('/api/monitor',async(req,res)=>{
       rango=desde!==hasta;
     }else{
       const d=String(req.query.d||'hoy');
-      const f=d==='manana'?santiagoDiaStr(1):(d==='ayer'?santiagoDiaStr(-1):(citaFechaOk(d)?d:santiagoDiaStr(0)));
-      desde=hasta=f;
+      if(d==='semana'){
+        // Semana corrida de Santiago: lunes a domingo
+        const hoyS=santiagoDiaStr(0);
+        const dow=(new Date(hoyS+'T12:00:00').getDay()+6)%7; // 0 = lunes
+        desde=santiagoDiaStr(-dow); hasta=santiagoDiaStr(6-dow); rango=true;
+      }else{
+        const f=d==='manana'?santiagoDiaStr(1):(d==='ayer'?santiagoDiaStr(-1):(citaFechaOk(d)?d:santiagoDiaStr(0)));
+        desde=hasta=f;
+      }
     }
     const fVend=String(req.query.vendedor||'').trim();
     const fEst=String(req.query.estado||'').trim();
 
     const leads=await tRead(F.leads,tenant);
     const users=await tRead(F.users,tenant,[]);
+    const insp=await tRead(F.inspecciones,tenant,{});
     const nom=(u)=>{const x=(users||[]).find(y=>y.username===u);return x?(x.name||u):(u||'Sin asignar');};
+    // Inspeccion del auto (pestania Inspeccion del CRM): verde si ya tiene ingreso tomado
+    const inspDe=(pat)=>{
+      const p=String(pat||'').toUpperCase().replace(/\s/g,'');
+      const r=p?insp[p]:null;
+      if(!r||!r.ingreso)return{ok:false,fecha:''};
+      return{ok:true,fecha:r.ingreso.guardadoEn||r.creadoEn||'',salida:!!r.salida};
+    };
 
     // Seguimiento de una cita cerrada sin asistencia: la etiqueta no la elige el
     // vendedor, se deduce de lo que paso despues. Si hubo un agendamiento posterior
@@ -3356,8 +3371,10 @@ app.get('/api/monitor',async(req,res)=>{
       const add=(c,arch)=>{
         if(!c||!c.fecha||c.fecha<desde||c.fecha>hasta)return;
         const seg=arch?seguimientoDe(l,c,todas):null;
+        const ins=inspDe(c.patente);
         filas.push({
           seguimiento:seg?seg.tipo:'',seguimientoDetalle:seg?seg.detalle:'',
+          inspeccion:ins.ok,inspeccionFecha:ins.fecha||'',inspeccionSalida:!!ins.salida,
           id:l.id,fecha:c.fecha,hora:c.hora||'',tipo:esLeadCompra(l)?'compra':'venta',
           cliente:l.name||'Cliente',vehiculo:c.vehiculo||'Por definir',patente:c.patente||'',
           vendedor:nom(l.assignedTo),vendedorUser:l.assignedTo||'',
@@ -3381,11 +3398,12 @@ app.get('/api/monitor',async(req,res)=>{
     // Preparacion: solo ventas vigentes con patente, agrupadas por auto.
     const prep={};
     citas.filter(x=>!x.archivada&&x.tipo==='venta'&&x.patente).forEach(x=>{
-      if(!prep[x.patente])prep[x.patente]={patente:x.patente,vehiculo:x.vehiculo,horas:[],clientes:[],preparado:false,ids:[],creadaAt:'',preparadoTs:0,preparadoPor:''};
+      if(!prep[x.patente])prep[x.patente]={patente:x.patente,vehiculo:x.vehiculo,horas:[],clientes:[],preparado:false,ids:[],creadaAt:'',preparadoTs:0,preparadoPor:'',inspeccion:false,inspeccionFecha:''};
       const p=prep[x.patente];
       p.horas.push(x.hora);p.clientes.push(x.cliente);p.ids.push(x.id);
       // creadaAt del grupo = el agendamiento mas reciente (el que deja menos margen)
       if(x.creadaAt&&x.creadaAt>p.creadaAt)p.creadaAt=x.creadaAt;
+      p.inspeccion=x.inspeccion;p.inspeccionFecha=x.inspeccionFecha;
       if(x.preparado){p.preparado=true;p.preparadoTs=x.preparadoTs||0;p.preparadoPor=x.preparadoPor||'';}
     });
 
@@ -3401,7 +3419,7 @@ app.get('/api/monitor',async(req,res)=>{
         presentes:c(x=>x.estado==='llego'||x.estado==='proceso'),cerradas:c(x=>x.estado==='cerrada'),
         fallas:c(x=>x.estado==='falla'),reagendadas:c(x=>x.seguimiento==='reagendada'),
         perdidas:c(x=>x.seguimiento==='perdida'),sinGestion:c(x=>x.seguimiento==='sin_gestion'),
-        listos:c(x=>x.preparado)}});
+        listos:c(x=>x.preparado),sinInspeccion:c(x=>x.tipo==='venta'&&x.patente&&!x.inspeccion)}});
   }catch(e){console.error('[MONITOR]',e.message);res.status(500).json({error:'Error interno'});}
 });
 

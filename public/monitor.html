@@ -7,125 +7,155 @@
 <link rel="icon" href="/icon-192.svg">
 <style>
 :root{
-  --bg:#07142B; --row:#0E2748; --row2:#0C2240; --ac:#0F7AE5; --tx:#EAF2FB; --tm:#7E9AC0; --bd:#1B3A62;
-  --ok:#22C55E; --warn:#F59E0B; --bad:#EF4444; --neg:#A855F7; --conf:#06B6D4; --compra:#F0A33C;
+  --bg:#EEF3F9; --card:#FFFFFF; --ink:#0B1F3A; --mut:#5C7CA3; --line:#D3E0EF;
+  --ac:#0F7AE5; --gold:#D4A843;
+  --ok:#16A34A; --warn:#F59E0B; --bad:#DC2626; --neg:#7C3AED; --conf:#0891B2; --compra:#EA580C;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
-body{background:var(--bg);color:var(--tx);font-family:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+body{background:var(--bg);color:var(--ink);font-family:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
   -webkit-font-smoothing:antialiased;display:flex;flex-direction:column;overflow:hidden}
-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 20px;
-  background:linear-gradient(180deg,#0B1F3A,#081831);border-bottom:1px solid var(--bd)}
-.brand{display:flex;align-items:baseline;gap:10px;min-width:0}
-.brand b{font-size:clamp(15px,1.5vw,23px);font-weight:800}
-.brand span{font-size:9.5px;font-weight:700;letter-spacing:.16em;color:var(--tm);text-transform:uppercase;white-space:nowrap}
-.tabs{display:flex;gap:6px;background:#06101F;border:1px solid var(--bd);border-radius:999px;padding:4px}
-.tab{border:0;background:transparent;color:var(--tm);font:inherit;font-size:clamp(10.5px,.95vw,13px);font-weight:700;
-  letter-spacing:.09em;text-transform:uppercase;padding:8px 16px;border-radius:999px;cursor:pointer}
+
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 20px;
+  background:var(--card);border-bottom:4px solid var(--ac);box-shadow:0 2px 8px rgba(11,31,58,.08)}
+.logo{display:flex;align-items:center;gap:14px;min-width:0}
+.logo img{height:clamp(34px,3.4vw,52px);width:auto;flex:0 0 auto}
+.logo span{font-size:9.5px;font-weight:800;letter-spacing:.16em;color:var(--mut);text-transform:uppercase;white-space:nowrap;
+  border-left:2px solid var(--line);padding-left:14px}
+.tabs{display:flex;gap:5px;background:var(--bg);border-radius:999px;padding:4px}
+.tab{border:0;background:transparent;color:var(--mut);font:inherit;font-size:clamp(10.5px,.95vw,14px);font-weight:800;
+  letter-spacing:.07em;text-transform:uppercase;padding:9px 17px;border-radius:999px;cursor:pointer}
+.tab:hover{background:#DCE8F6}
 .tab.on{background:var(--ac);color:#fff}
-.clock{text-align:right;line-height:1}
-.clock .h{font-size:clamp(20px,2.4vw,36px);font-weight:200;font-variant-numeric:tabular-nums}
-.clock .d{font-size:9.5px;font-weight:700;letter-spacing:.13em;color:var(--tm);text-transform:uppercase;margin-top:4px}
-.filtros{display:none;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 20px;background:#09192F;border-bottom:1px solid var(--bd)}
+.clock{text-align:right;line-height:1;color:var(--ink)}
+.clock .h{font-size:clamp(20px,2.4vw,36px);font-weight:800;font-variant-numeric:tabular-nums}
+.clock .d{font-size:9.5px;font-weight:800;letter-spacing:.11em;color:var(--mut);text-transform:uppercase;margin-top:5px}
+
+.filtros{display:none;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 20px;background:var(--card);
+  border-bottom:1px solid var(--line)}
 .filtros.show{display:flex}
-.filtros label{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:700;letter-spacing:.12em;
-  color:var(--tm);text-transform:uppercase}
-.filtros select,.filtros input{padding:6px 9px;background:#06101F;border:1px solid var(--bd);color:var(--tx);
-  border-radius:6px;font-size:12px;font-family:inherit;color-scheme:dark;text-transform:none;letter-spacing:normal}
-.filtros button{padding:7px 14px;border-radius:6px;border:0;background:var(--ac);color:#fff;font-size:12px;
+.filtros label{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:700;letter-spacing:.1em;
+  color:var(--mut);text-transform:uppercase}
+.filtros select,.filtros input{padding:7px 10px;background:#fff;border:1.5px solid var(--line);color:var(--ink);
+  border-radius:7px;font-size:12.5px;font-family:inherit;text-transform:none;letter-spacing:normal}
+.filtros button{padding:8px 15px;border-radius:7px;border:0;background:var(--ac);color:#fff;font-size:12px;
   font-weight:700;cursor:pointer;font-family:inherit}
-.filtros button.sec{background:transparent;border:1px solid var(--bd);color:var(--tm)}
-.filtros span{font-size:11px;color:var(--tm);font-weight:600}
-.kpis{display:flex;gap:1px;background:var(--bd)}
-.kpi{flex:1;background:#09192F;padding:9px 14px}
-.kpi i{display:block;font-size:9px;font-weight:700;letter-spacing:.13em;color:var(--tm);text-transform:uppercase;font-style:normal}
-.kpi b{font-size:clamp(17px,1.9vw,28px);font-weight:300;font-variant-numeric:tabular-nums}
-main{flex:1;overflow-y:auto;padding:0 10px}
-table{width:100%;border-collapse:collapse;table-layout:fixed}
-thead th{font-size:9px;font-weight:700;letter-spacing:.15em;color:var(--tm);text-transform:uppercase;
-  text-align:left;padding:11px 12px;border-bottom:1px solid var(--bd);position:sticky;top:0;background:var(--bg);z-index:2}
-tbody tr{background:var(--row);border-bottom:1px solid #09192F}
-tbody tr:nth-child(even){background:var(--row2)}
+.filtros button.sec{background:#fff;border:1.5px solid var(--line);color:var(--mut)}
+.filtros span{font-size:11px;color:var(--mut);font-weight:700}
+
+.kpis{display:flex;gap:10px;padding:12px 16px}
+.kpi{flex:1;background:var(--card);border-radius:10px;padding:10px 14px;border-left:5px solid var(--ac);
+  box-shadow:0 1px 3px rgba(11,31,58,.08)}
+.kpi.g{border-left-color:var(--ok)} .kpi.o{border-left-color:var(--compra)}
+.kpi.p{border-left-color:var(--neg)} .kpi.r{border-left-color:var(--bad)}
+.kpi i{display:block;font-size:9px;font-weight:800;letter-spacing:.12em;color:var(--mut);text-transform:uppercase;font-style:normal}
+.kpi b{font-size:clamp(18px,2vw,30px);font-weight:700;font-variant-numeric:tabular-nums}
+
+main{flex:1;overflow-y:auto;padding:0 16px 16px}
+table{width:100%;border-collapse:separate;border-spacing:0 7px;table-layout:fixed}
+thead th{font-size:9px;font-weight:800;letter-spacing:.14em;color:var(--mut);text-transform:uppercase;
+  text-align:left;padding:4px 14px;position:sticky;top:0;background:var(--bg);z-index:2}
+tbody tr{background:var(--card);box-shadow:0 1px 4px rgba(11,31,58,.1)}
+tbody tr td:first-child{border-radius:10px 0 0 10px;border-left:6px solid var(--ac)}
+tbody tr td:last-child{border-radius:0 10px 10px 0}
+tbody tr.compra td:first-child{border-left-color:var(--compra)}
 tbody tr.clic{cursor:pointer}
-tbody tr.clic:hover{background:#15396B}
-tbody tr.fin{opacity:.5}
-tbody tr.next{box-shadow:inset 4px 0 0 var(--ac);animation:pulse 2.4s infinite}
-tbody tr.late{box-shadow:inset 4px 0 0 var(--warn);background:rgba(245,158,11,.10)}
-tbody tr.vlate{box-shadow:inset 4px 0 0 var(--bad);background:rgba(239,68,68,.12);animation:alarma 2s infinite}
-@keyframes pulse{0%,100%{background:var(--row)}50%{background:#123563}}
-@keyframes alarma{0%,100%{background:rgba(239,68,68,.12)}50%{background:rgba(239,68,68,.26)}}
-td{padding:12px;font-size:clamp(12px,1.25vw,20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-td.hora{font-weight:300;font-size:clamp(17px,2vw,31px);font-variant-numeric:tabular-nums}
-td.pat{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-weight:700;letter-spacing:.07em}
-td.cli{font-weight:600}
-.atraso{display:block;font-size:10px;font-weight:800;letter-spacing:.1em;color:var(--warn);text-transform:uppercase;margin-top:2px}
+tbody tr.clic:hover{background:#F0F7FF}
+tbody tr.fin{opacity:.62}
+tbody tr.next td:first-child{border-left-color:var(--ac);border-left-width:9px}
+tbody tr.next{background:#E8F3FF}
+tbody tr.late{background:#FEF6E7}
+tbody tr.late td:first-child{border-left-color:var(--warn);border-left-width:9px}
+tbody tr.vlate{background:#FDECEC;animation:alarma 1.8s infinite}
+tbody tr.vlate td:first-child{border-left-color:var(--bad);border-left-width:9px}
+@keyframes alarma{0%,100%{background:#FDECEC}50%{background:#FBD5D5}}
+td{padding:12px 14px;font-size:clamp(12px,1.25vw,20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+td.hora{font-weight:800;font-size:clamp(17px,2vw,30px);font-variant-numeric:tabular-nums;color:var(--ink)}
+td.pat{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-weight:800;letter-spacing:.06em}
+td.cli{font-weight:700}
+.sub{display:block;font-size:10.5px;font-weight:600;color:var(--mut);margin-top:3px}
+.sub.w{color:#B45309} .sub.g{color:var(--ok)}
+.atraso{display:block;font-size:10px;font-weight:800;letter-spacing:.08em;color:#B45309;text-transform:uppercase;margin-top:2px}
 .atraso.r{color:var(--bad)}
-.flag{display:inline-block;padding:4px 11px;border-radius:5px;font-size:clamp(9px,.85vw,12px);font-weight:800;
-  letter-spacing:.11em;text-transform:uppercase}
-.f-venta{background:rgba(15,122,229,.18);color:#6FB6FF;box-shadow:inset 0 0 0 1px rgba(15,122,229,.55)}
-.f-compra{background:rgba(240,163,60,.16);color:#F7C27E;box-shadow:inset 0 0 0 1px rgba(240,163,60,.5)}
-.st{display:inline-flex;align-items:center;gap:8px;font-size:clamp(10.5px,1.05vw,16px);font-weight:700}
-.dot{width:10px;height:10px;border-radius:50%;flex:0 0 auto}
-.st.agendada{color:#9FB6D4} .st.agendada .dot{background:#5C7CA3}
-.st.confirmada{color:#6FE3F5} .st.confirmada .dot{background:var(--conf);box-shadow:0 0 10px var(--conf)}
-.st.llego{color:#7BEFA5} .st.llego .dot{background:var(--ok);box-shadow:0 0 12px var(--ok)}
-.st.proceso{color:#D8B4FE} .st.proceso .dot{background:var(--neg);box-shadow:0 0 12px var(--neg)}
-.st.cerrada{color:#86EFAC} .st.cerrada .dot{background:var(--ok);box-shadow:0 0 16px var(--ok)}
-.st.reagendada{color:#FCD34D} .st.reagendada .dot{background:var(--warn)}
-.st.falla{color:#FCA5A5} .st.falla .dot{background:var(--bad)}
+
+.flag{display:inline-block;padding:5px 12px;border-radius:6px;font-size:clamp(9px,.85vw,12px);font-weight:800;
+  letter-spacing:.1em;text-transform:uppercase;color:#fff}
+.f-venta{background:var(--ac)} .f-compra{background:var(--compra)}
+
+.st{display:inline-block;padding:6px 13px;border-radius:7px;font-size:clamp(10px,1vw,15px);font-weight:800;
+  letter-spacing:.04em;color:#fff}
+.st.agendada{background:#64748B} .st.confirmada{background:var(--conf)}
+.st.llego{background:var(--ok)} .st.proceso{background:var(--neg)}
+.st.cerrada{background:var(--ok);box-shadow:0 0 0 3px rgba(22,163,74,.25)}
+.st.reagendada{background:var(--warn)} .st.falla{background:var(--bad)}
 .tagseg{display:inline-block;margin-top:5px;padding:3px 9px;border-radius:5px;font-size:10px;font-weight:800;
-  letter-spacing:.08em;text-transform:uppercase}
-.tagseg.reagendada,.tagseg.recuperada{background:rgba(34,197,94,.14);color:#7BEFA5;box-shadow:inset 0 0 0 1px rgba(34,197,94,.5)}
-.tagseg.sin_gestion{background:rgba(245,158,11,.15);color:#FCD34D;box-shadow:inset 0 0 0 1px rgba(245,158,11,.5)}
-.tagseg.perdida{background:rgba(239,68,68,.16);color:#FCA5A5;box-shadow:inset 0 0 0 1px rgba(239,68,68,.55)}
-.sub{display:block;font-size:10.5px;font-weight:600;color:var(--tm);margin-top:3px;letter-spacing:.02em}
-.sub.w{color:var(--warn)}
-.sub.g{color:#7BEFA5}
-.prepTag{display:inline-flex;align-items:center;gap:6px;font-size:clamp(10px,1vw,15px);font-weight:800;letter-spacing:.05em}
-.prepTag.si{color:#7BEFA5} .prepTag.no{color:#FCD34D} .prepTag.na{color:var(--tm);font-weight:600}
-.prep{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;padding:16px 4px}
-.card{background:var(--row);border:1px solid var(--bd);border-left:4px solid var(--warn);border-radius:10px;padding:14px 16px}
-.card.ok{border-left-color:var(--ok);opacity:.75}
+  letter-spacing:.07em;text-transform:uppercase;color:#fff}
+.tagseg.reagendada,.tagseg.recuperada{background:var(--ok)}
+.tagseg.sin_gestion{background:var(--warn)}
+.tagseg.perdida{background:var(--bad)}
+
+/* Indicadores por unidad: preparacion e inspeccion */
+.ind{display:flex;flex-direction:column;gap:4px}
+.ind b{display:inline-flex;align-items:center;gap:6px;font-size:clamp(10.5px,1vw,14px);font-weight:800}
+.ind .pz{color:var(--ok)} .ind .pn{color:#B45309} .ind .na{color:var(--mut);font-weight:600}
+.pt{width:12px;height:12px;border-radius:50%;display:inline-block;flex:0 0 auto}
+.pt.v{background:var(--ok);box-shadow:0 0 0 3px rgba(22,163,74,.2)}
+.pt.r{background:var(--bad);box-shadow:0 0 0 3px rgba(220,38,38,.18)}
+.ind small{font-size:10px;color:var(--mut);font-weight:600}
+
+.prep{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;padding:14px 0}
+.card{background:var(--card);border-radius:12px;padding:16px;border-top:6px solid var(--warn);
+  box-shadow:0 2px 8px rgba(11,31,58,.12)}
+.card.ok{border-top-color:var(--ok)}
 .card.clic{cursor:pointer}
-.card.clic:hover{background:#15396B}
-.card .p{font-family:ui-monospace,Menlo,monospace;font-size:clamp(15px,1.5vw,22px);font-weight:700;letter-spacing:.07em}
-.card .v{font-size:13px;margin-top:4px}
-.card .h{font-size:12px;color:var(--warn);font-weight:700;margin-top:8px}
+.card.clic:hover{box-shadow:0 4px 14px rgba(11,31,58,.2)}
+.card .p{font-family:ui-monospace,Menlo,monospace;font-size:clamp(16px,1.6vw,24px);font-weight:800;letter-spacing:.06em}
+.card .v{font-size:13px;margin-top:4px;color:var(--ink)}
+.card .h{font-size:12.5px;font-weight:800;margin-top:9px;color:#B45309}
 .card.ok .h{color:var(--ok)}
-.card .c{font-size:11px;color:var(--tm);margin-top:4px}
-/* Panel de acciones (solo dentro del CRM) */
-.panel{position:fixed;left:0;right:0;bottom:0;background:#0B1F3A;border-top:2px solid var(--ac);
-  padding:14px 18px;display:none;flex-direction:column;gap:10px;box-shadow:0 -10px 30px rgba(0,0,0,.5);z-index:20}
+.card .c{font-size:11.5px;color:var(--mut);margin-top:4px}
+
+.panel{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:4px solid var(--ac);
+  padding:14px 18px;display:none;flex-direction:column;gap:10px;box-shadow:0 -8px 30px rgba(11,31,58,.25);z-index:20}
 .panel.show{display:flex}
 .panel .hd{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .panel .hd b{font-size:15px}
 .acts{display:flex;gap:8px;flex-wrap:wrap}
-.acts button{padding:9px 14px;border-radius:7px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit}
-.cerrar{background:transparent;border:1px solid var(--bd);color:var(--tm);padding:7px 12px;border-radius:7px;cursor:pointer;font-family:inherit;font-size:12px}
+.acts button{padding:10px 15px;border-radius:8px;font-size:12.5px;font-weight:800;cursor:pointer;
+  font-family:inherit;border:0;color:#fff}
+.cerrar{background:#fff;border:1.5px solid var(--line);color:var(--mut);padding:8px 13px;border-radius:7px;
+  cursor:pointer;font-family:inherit;font-size:12px;font-weight:700}
 .motivo{display:none;gap:8px}
 .motivo.show{display:flex}
-.motivo input{flex:1;min-width:180px;padding:9px 12px;background:#06101F;border:1px solid var(--bd);color:var(--tx);
-  border-radius:7px;font-size:13px;font-family:inherit}
+.motivo input{flex:1;min-width:180px;padding:10px 12px;background:#fff;border:1.5px solid var(--line);
+  color:var(--ink);border-radius:8px;font-size:13px;font-family:inherit}
+
 footer{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
-  padding:11px 20px;background:#06101F;border-top:1px solid var(--bd)}
-.leg{display:flex;gap:16px;flex-wrap:wrap}
-.leg div{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:700;letter-spacing:.07em;color:var(--tm);text-transform:uppercase}
-.live{display:flex;align-items:center;gap:8px;font-size:10px;font-weight:700;letter-spacing:.09em;color:var(--tm);text-transform:uppercase}
-.live i{width:8px;height:8px;border-radius:50%;background:var(--ok);animation:blink 1.6s infinite}
+  padding:10px 20px;background:var(--card);border-top:1px solid var(--line)}
+.leg{display:flex;gap:14px;flex-wrap:wrap}
+.leg div{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:800;letter-spacing:.06em;
+  color:var(--mut);text-transform:uppercase}
+.leg i{width:11px;height:11px;border-radius:3px;display:inline-block}
+.live{display:flex;align-items:center;gap:8px;font-size:10px;font-weight:800;letter-spacing:.08em;color:var(--mut);text-transform:uppercase}
+.live i{width:9px;height:9px;border-radius:50%;background:var(--ok);animation:blink 1.6s infinite}
 .live.off i{background:var(--bad);animation:none}
 @keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
-.empty{padding:50px;text-align:center;color:var(--tm);font-size:14px}
+.empty{padding:50px;text-align:center;color:var(--mut);font-size:14px;font-weight:600}
 @media(max-width:900px){.col-hide{display:none}}
 </style>
 </head>
 <body>
 
 <header>
-  <div class="brand"><b>RMG AUTOS</b><span id="modoTag">Monitor de agenda</span></div>
+  <div class="logo">
+    <img src="/logo-rmg.svg" alt="RMG">
+    <span id="modoTag">Monitor de agenda</span>
+  </div>
   <div class="tabs">
     <button class="tab" data-d="ayer">Ayer</button>
     <button class="tab on" data-d="hoy">Hoy</button>
     <button class="tab" data-d="manana">Mañana</button>
+    <button class="tab" data-d="semana">Semana</button>
     <button class="tab" data-v="prep">Preparación</button>
   </div>
   <div class="clock"><div class="h" id="clk">--:--</div><div class="d" id="fecha"></div></div>
@@ -156,20 +186,20 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:14px;fl
 <div class="kpis">
   <div class="kpi"><i>Agendados</i><b id="k1">—</b></div>
   <div class="kpi"><i>Ventas</i><b id="k2">—</b></div>
-  <div class="kpi"><i>Compras</i><b id="k3">—</b></div>
-  <div class="kpi"><i>Presentes</i><b id="k4">—</b></div>
-  <div class="kpi"><i>Cerradas</i><b id="k5">—</b></div>
-  <div class="kpi"><i>No asistió</i><b id="k6">—</b></div>
+  <div class="kpi o"><i>Compras</i><b id="k3">—</b></div>
+  <div class="kpi p"><i>Presentes</i><b id="k4">—</b></div>
+  <div class="kpi g"><i>Cerradas</i><b id="k5">—</b></div>
+  <div class="kpi r"><i>No asistió</i><b id="k6">—</b></div>
 </div>
 
 <main>
   <table id="tabla">
     <thead><tr>
       <th style="width:8%;display:none" id="thFecha">Fecha</th>
-      <th style="width:9%">Hora</th><th style="width:9%">Tipo</th><th style="width:16%">Cliente</th>
-      <th style="width:19%">Vehículo</th><th style="width:10%">Patente</th>
-      <th style="width:11%">Auto</th>
-      <th style="width:12%" class="col-hide">Ejecutivo</th><th style="width:14%">Estado</th>
+      <th style="width:9%">Hora</th><th style="width:9%">Tipo</th><th style="width:15%">Cliente</th>
+      <th style="width:18%">Vehículo</th><th style="width:10%">Patente</th>
+      <th style="width:13%">Estado unidad</th>
+      <th style="width:11%" class="col-hide">Ejecutivo</th><th style="width:14%">Estado</th>
     </tr></thead>
     <tbody id="tb"></tbody>
   </table>
@@ -182,18 +212,20 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:14px;fl
   <div class="acts" id="pActs"></div>
   <div class="motivo" id="pMot">
     <input type="text" id="pMotTxt" placeholder="Motivo (obligatorio)">
-    <button id="pMotOk" style="background:var(--ac);color:#fff;border:0;padding:9px 16px;border-radius:7px;font-weight:700;cursor:pointer;font-family:inherit">Confirmar</button>
+    <button id="pMotOk" style="background:var(--ac);color:#fff;border:0;padding:10px 16px;border-radius:8px;font-weight:800;cursor:pointer;font-family:inherit">Confirmar</button>
   </div>
 </div>
 
 <footer>
   <div class="leg">
-    <div><span class="dot" style="background:#5C7CA3"></span>Agendada</div>
-    <div><span class="dot" style="background:var(--conf)"></span>Confirmada</div>
-    <div><span class="dot" style="background:var(--ok)"></span>Llegó / Vendido</div>
-    <div><span class="dot" style="background:var(--neg)"></span>Negociación</div>
-    <div><span class="dot" style="background:var(--warn)"></span>Atrasada / Reagendada</div>
-    <div><span class="dot" style="background:var(--bad)"></span>No asistió</div>
+    <div><i style="background:#64748B"></i>Agendada</div>
+    <div><i style="background:var(--conf)"></i>Confirmada</div>
+    <div><i style="background:var(--ok)"></i>Llegó / Vendido</div>
+    <div><i style="background:var(--neg)"></i>Negociación</div>
+    <div><i style="background:var(--warn)"></i>Atrasada</div>
+    <div><i style="background:var(--bad)"></i>No asistió</div>
+    <div><span class="pt v"></span>Con inspección</div>
+    <div><span class="pt r"></span>Sin inspección</div>
   </div>
   <div class="live" id="live"><i></i><span id="upd">Conectando…</span></div>
 </footer>
@@ -204,9 +236,9 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:14px;fl
   var CRM=Q.get('crm')==='1';
   var TOKEN=Q.get('t')||'';
   var SESS=CRM?(localStorage.getItem('ft')||''):'';
-  var TENANT=Q.get('tenant')||localStorage.getItem('ftn')||'demo_automotora';
+  var TENANT=Q.get('tenant')||'demo_automotora';
   var ROT=Q.get('rot')==='1';
-  var dia=['manana','ayer'].indexOf(Q.get('d'))>-1?Q.get('d'):'hoy';
+  var dia=['manana','ayer','semana'].indexOf(Q.get('d'))>-1?Q.get('d'):'hoy';
   var vista='sala';
   var FIL={vendedor:'',estado:'',desde:'',hasta:''};
   var DATA={citas:[],preparacion:[],resumen:{}};
@@ -214,8 +246,8 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:14px;fl
 
   var LBL={agendada:'Agendada',confirmada:'Confirmada',llego:'Llegó',proceso:'En negociación',
            cerrada:'Vendido',reagendada:'Reagendada',falla:'No asistió'};
-  var FIN={cerrada:1,falla:1,reagendada:1};
   var SEG={reagendada:'↻ Reagendada',recuperada:'✓ Recuperada',sin_gestion:'⌛ Sin gestión',perdida:'✕ Perdida'};
+  var FIN={cerrada:1,falla:1,reagendada:1};
   var $=function(i){return document.getElementById(i);};
   var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){
     return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]);});};
@@ -227,8 +259,23 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:14px;fl
     if(ME.role==='preparador')return false;
     return x.vendedorUser===ME.username;
   }
-  function puedePreparar(x){
-    return !!(CRM&&ME&&!x.archivada&&x.tipo==='venta'&&x.patente);
+  function puedePreparar(x){return !!(CRM&&ME&&!x.archivada&&x.tipo==='venta'&&x.patente);}
+  function minutos(h){return (+String(h).slice(0,2))*60 + (+String(h).slice(3));}
+  function fmtDT(s){
+    if(!s)return '';var d=new Date(s);if(isNaN(d.getTime()))return '';
+    return d.toLocaleDateString('es-CL',{day:'2-digit',month:'2-digit'})+' '
+      +d.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});
+  }
+  // Minutos entre el agendamiento y la hora de la visita: poco margen = aviso corto.
+  function anticipacion(x){
+    if(!x.creadaAt||!x.fecha||!x.hora)return null;
+    var cita=new Date(x.fecha+'T'+x.hora+':00'), cre=new Date(x.creadaAt);
+    if(isNaN(cita.getTime())||isNaN(cre.getTime()))return null;
+    return Math.round((cita.getTime()-cre.getTime())/60000);
+  }
+  function textoAnticip(m){
+    if(m==null||m>=120)return '';
+    return m<60?('⚡ Aviso '+m+' min'):('⚡ Aviso '+(Math.round(m/6)/10)+' h');
   }
   function qs(){
     var p=[];
@@ -248,55 +295,34 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:14px;fl
     s.value=FIL.vendedor;
   }
 
-  function minutos(h){return (+String(h).slice(0,2))*60 + (+String(h).slice(3));}
-  function fmtDT(s){
-    if(!s)return '';var d=new Date(s);if(isNaN(d.getTime()))return '';
-    return d.toLocaleDateString('es-CL',{day:'2-digit',month:'2-digit'})+' '
-      +d.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});
-  }
-  // Minutos entre el momento en que se agendo y la hora de la visita: si son pocos,
-  // el preparador no alcanza a dejar el auto listo.
-  function anticipacion(x){
-    if(!x.creadaAt||!DATA.fecha||!x.hora)return null;
-    var cita=new Date(DATA.fecha+'T'+x.hora+':00'), cre=new Date(x.creadaAt);
-    if(isNaN(cita.getTime())||isNaN(cre.getTime()))return null;
-    return Math.round((cita.getTime()-cre.getTime())/60000);
-  }
-  function textoAnticip(m){
-    if(m==null)return '';
-    if(m<60)return '⚡ Aviso '+m+' min';
-    if(m<120)return '⚡ Aviso '+(Math.round(m/6)/10)+' h';
-    return '';
-  }
-
   function pintar(){
     var rows=DATA.citas||[], r=DATA.resumen||{};
     $('k1').textContent=r.total!=null?r.total:'—'; $('k2').textContent=r.ventas!=null?r.ventas:'—';
     $('k3').textContent=r.compras!=null?r.compras:'—'; $('k4').textContent=r.presentes!=null?r.presentes:'—';
     $('k5').textContent=r.cerradas!=null?r.cerradas:'—'; $('k6').textContent=r.fallas!=null?r.fallas:'—';
     if($('fResumen'))$('fResumen').textContent=r.total==null?'':
-      (r.total+' citas · '+(r.listos||0)+' autos listos · '+(r.reagendadas||0)+' reagendadas · '
+      (r.total+' citas · '+(r.listos||0)+' listos · '+(r.sinInspeccion||0)+' sin inspección · '
        +(r.sinGestion||0)+' sin gestión · '+(r.perdidas||0)+' perdidas');
 
     if(vista==='prep'){
       $('tabla').style.display='none'; $('prepWrap').style.display='grid';
       var pr=DATA.preparacion||[];
-      $('empty').textContent='Sin autos que preparar para este día';
+      $('empty').textContent='Sin autos que preparar en este período';
       $('empty').style.display=pr.length?'none':'block';
       $('prepWrap').innerHTML=pr.map(function(p){
         var clic=CRM&&ME;
+        var av=textoAnticip(anticipacion({creadaAt:p.creadaAt,fecha:DATA.desde,hora:p.horas[0]}));
         return '<div class="card'+(p.preparado?' ok':'')+(clic?' clic':'')+'" data-ids="'+esc(p.ids.join(','))+'" data-ok="'+(p.preparado?'1':'0')+'">'
-          +'<div class="p">'+esc(p.patente)+'</div>'
+          +'<div class="p">'+esc(p.patente)+' <span class="pt '+(p.inspeccion?'v':'r')+'"></span></div>'
           +'<div class="v">'+esc(p.vehiculo||'')+'</div>'
-          +'<div class="h">'+(p.preparado?'✓ LISTO':'⏳ Preparar antes de '+esc(p.horas[0]))
+          +'<div class="h">'+(p.preparado?'✓ AUTO LISTO':'⏳ Preparar antes de '+esc(p.horas[0]))
             +(p.horas.length>1?' · '+p.horas.length+' visitas':'')+'</div>'
           +(p.preparado
-             ? '<div class="c" style="color:#7BEFA5">Listo '+fmtDT(p.preparadoTs?new Date(p.preparadoTs).toISOString():'')
+             ? '<div class="c" style="color:#16A34A;font-weight:700">Listo '
+               +fmtDT(p.preparadoTs?new Date(p.preparadoTs).toISOString():'')
                +(p.preparadoPor?' · '+esc(p.preparadoPor):'')+'</div>'
-             : (function(){
-                 var m=textoAnticip(anticipacion({creadaAt:p.creadaAt,hora:p.horas[0]}));
-                 return m?'<div class="c" style="color:#FCD34D;font-weight:700">'+m+' — agendada recién</div>':'';
-               })())
+             : (av?'<div class="c" style="color:#B45309;font-weight:800">'+av+' — agendada recién</div>':''))
+          +'<div class="c">'+(p.inspeccion?'Inspección tomada '+fmtDT(p.inspeccionFecha):'⚠ Sin inspección')+'</div>'
           +(p.creadaAt?'<div class="c">Agendada '+fmtDT(p.creadaAt)+'</div>':'')
           +'<div class="c">'+esc(p.clientes.join(' · '))+(clic?' — toca para marcar':'')+'</div></div>';
       }).join('');
@@ -312,13 +338,13 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:14px;fl
     }
 
     $('tabla').style.display=''; $('prepWrap').style.display='none';
-    $('empty').textContent='Sin citas agendadas para este día';
+    $('empty').textContent='Sin citas agendadas para este período';
     $('empty').style.display=rows.length?'none':'block';
 
     var hoyStr=new Date().toLocaleDateString('en-CA');
     $('thFecha').style.display=DATA.rango?'':'none';
     var now=new Date(), nowMin=now.getHours()*60+now.getMinutes(), nextIdx=-1;
-    if(dia==='hoy'&&!DATA.rango)for(var i=0;i<rows.length;i++){
+    if(!DATA.rango&&dia==='hoy')for(var i=0;i<rows.length;i++){
       if(minutos(rows[i].hora)>=nowMin&&(rows[i].estado==='agendada'||rows[i].estado==='confirmada')){nextIdx=i;break;}
     }
     $('tb').innerHTML=rows.map(function(x,i){
@@ -326,17 +352,24 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:14px;fl
       var tarde=(x.fecha===hoyStr)&&esperando?nowMin-minutos(x.hora):-1;
       var cls=(FIN[x.estado]||x.archivada)?'fin':'';
       if(tarde>=20)cls='vlate'; else if(tarde>=1)cls='late'; else if(i===nextIdx)cls='next';
+      if(x.tipo==='compra')cls+=' compra';
       if(CRM&&(puedeEstado(x)||puedePreparar(x)))cls+=' clic';
-      var av=textoAnticip(anticipacion(x));
-      var prep;
-      if(x.tipo!=='venta'||!x.patente){prep='<span class="prepTag na">—</span>';}
-      else if(x.preparado){
-        prep='<span class="prepTag si">✓ Listo</span><span class="sub g">'
-          +fmtDT(x.preparadoTs?new Date(x.preparadoTs).toISOString():'')
-          +(x.preparadoPor?' · '+esc(x.preparadoPor):'')+'</span>';
-      }else{
-        prep='<span class="prepTag no">⏳ Pendiente</span>'+(av?'<span class="sub w">'+av+'</span>':'');
+
+      // Indicadores de la unidad: preparacion (tick) + inspeccion (punto)
+      var ind;
+      if(x.tipo!=='venta'||!x.patente){ind='<span class="na">—</span>';}
+      else{
+        var av=textoAnticip(anticipacion(x));
+        ind='<b class="'+(x.preparado?'pz':'pn')+'">'+(x.preparado?'✅ Listo':'⏳ Pendiente')+'</b>'
+          +(x.preparado
+             ? '<small>'+fmtDT(x.preparadoTs?new Date(x.preparadoTs).toISOString():'')
+               +(x.preparadoPor?' · '+esc(x.preparadoPor):'')+'</small>'
+             : (av?'<small style="color:#B45309;font-weight:800">'+av+'</small>':''))
+          +'<b><span class="pt '+(x.inspeccion?'v':'r')+'"></span>'
+          +'<span style="font-size:10.5px;color:#5C7CA3;font-weight:700">'
+          +(x.inspeccion?'Inspección '+fmtDT(x.inspeccionFecha):'Sin inspección')+'</span></b>';
       }
+
       return '<tr class="'+cls+'" data-i="'+i+'">'
         +(DATA.rango?'<td>'+esc(String(x.fecha).slice(8)+'/'+String(x.fecha).slice(5,7))+'</td>':'')
         +'<td class="hora">'+esc(x.hora)
@@ -346,9 +379,9 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:14px;fl
           +(x.creadaAt?'<span class="sub">Agendada '+fmtDT(x.creadaAt)+(x.agendoPor?' · '+esc(x.agendoPor):'')+'</span>':'')+'</td>'
         +'<td>'+esc(x.vehiculo)+'</td>'
         +'<td class="pat">'+esc(x.patente||'—')+'</td>'
-        +'<td>'+prep+'</td>'
+        +'<td><div class="ind">'+ind+'</div></td>'
         +'<td class="col-hide">'+esc(x.vendedor)+'</td>'
-        +'<td><span class="st '+esc(x.estado)+'"><span class="dot"></span>'+(LBL[x.estado]||x.estado)+'</span>'
+        +'<td><span class="st '+esc(x.estado)+'">'+(LBL[x.estado]||x.estado)+'</span>'
           +(x.seguimiento?'<span class="tagseg '+esc(x.seguimiento)+'">'+SEG[x.seguimiento]
              +(x.seguimientoDetalle?' · '+esc(x.seguimientoDetalle):'')+'</span>':'')
           +(x.motivo?'<span class="sub">'+esc(x.motivo)+'</span>':'')+'</td>'
@@ -364,16 +397,16 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:14px;fl
     SEL=x; PEND=null;
     $('pTit').textContent=x.hora+'  ·  '+x.cliente+'  ·  '+x.vehiculo+(x.patente?' ('+x.patente+')':'');
     var b=[];
-    if(puedePreparar(x))b.push([x.preparado?'_noprep':'_prep',x.preparado?'Marcar NO listo':'✓ Auto listo','#22C55E']);
+    if(puedePreparar(x))b.push([x.preparado?'_noprep':'_prep',x.preparado?'Marcar NO listo':'✅ Auto listo','#16A34A']);
     if(puedeEstado(x)){
-      b.push(['confirmada','Confirmar','#06B6D4']);
-      b.push(['llego','Llegó','#22C55E']);
-      b.push(['proceso','En negociación','#A855F7']);
-      b.push(['cerrada','Venta cerrada','#16A34A']);
-      b.push(['falla','No asistió','#EF4444']);
+      b.push(['confirmada','Confirmar','#0891B2']);
+      b.push(['llego','Llegó','#16A34A']);
+      b.push(['proceso','En negociación','#7C3AED']);
+      b.push(['cerrada','Venta cerrada','#15803D']);
+      b.push(['falla','No asistió','#DC2626']);
     }
     $('pActs').innerHTML=b.map(function(o){
-      return '<button data-a="'+o[0]+'" style="border:1px solid '+o[2]+';background:'+o[2]+'1a;color:'+o[2]+'">'+o[1]+'</button>';
+      return '<button data-a="'+o[0]+'" style="background:'+o[2]+'">'+o[1]+'</button>';
     }).join('');
     Array.prototype.forEach.call($('pActs').querySelectorAll('[data-a]'),function(bt){
       bt.addEventListener('click',function(){accion(bt.dataset.a);});
@@ -429,12 +462,12 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:14px;fl
     var d=new Date();
     $('clk').textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
     if(DATA.rango){
-      $('fecha').textContent=String(DATA.desde||'')+'  a  '+String(DATA.hasta||'');
+      $('fecha').textContent=(dia==='semana'?'Semana  ':'')+String(DATA.desde||'')+'  a  '+String(DATA.hasta||'');
       return;
     }
     var off=dia==='manana'?864e5:(dia==='ayer'?-864e5:0);
-    var base=new Date(d.getTime()+off);
-    $('fecha').textContent=base.toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long'});
+    $('fecha').textContent=new Date(d.getTime()+off)
+      .toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long'});
   }
 
   $('pCls').addEventListener('click',cerrar);
@@ -448,9 +481,8 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:14px;fl
       Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(x){x.classList.remove('on');});
       b.classList.add('on');
       if(b.dataset.v==='prep')vista='prep';
-      else {
+      else{
         vista='sala';dia=b.dataset.d;
-        // Un dia concreto manda sobre el rango desde/hasta
         FIL.desde='';FIL.hasta='';
         if($('fDesde')){$('fDesde').value='';$('fHasta').value='';}
       }
@@ -479,13 +511,11 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:14px;fl
         x.classList.toggle('on',x.dataset.d==='hoy');});
       cerrar();reloj();cargar();
     });
-  }
-
-  if(CRM&&SESS){
     $('modoTag').textContent='Monitor de agenda · modo CRM';
-    fetch('/api/me',{headers:{'X-Auth-Token':SESS}}).then(function(r){return r.json();})
+    if(SESS)fetch('/api/me',{headers:{'X-Auth-Token':SESS}}).then(function(r){return r.json();})
       .then(function(j){ME=j&&j.user?j.user:null;pintar();}).catch(function(){});
   }
+
   reloj();pintar();cargar();
   setInterval(reloj,1000);
   setInterval(cargar,20000);
