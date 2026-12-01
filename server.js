@@ -3333,12 +3333,31 @@ app.get('/api/monitor',async(req,res)=>{
     const users=await tRead(F.users,tenant,[]);
     const nom=(u)=>{const x=(users||[]).find(y=>y.username===u);return x?(x.name||u):(u||'Sin asignar');};
 
+    // Seguimiento de una cita cerrada sin asistencia: la etiqueta no la elige el
+    // vendedor, se deduce de lo que paso despues. Si hubo un agendamiento posterior
+    // esta recuperada; si el lead se cerro, tambien; si nadie hizo nada, esta perdida
+    // (y en las primeras 24 h, todavia a tiempo).
+    const ST_GANADOS=new Set(['Cerrado','Reservado','Comprado']);
+    const seguimientoDe=(l,c,todas)=>{
+      if(c.estado!=='falla'&&c.estado!=='reagendada')return null;
+      const cerr=c.cerradaAt?Date.parse(c.cerradaAt):0;
+      const post=todas.find(o=>o!==c&&o.creadaAt&&Date.parse(o.creadaAt)>cerr);
+      if(post)return{tipo:'reagendada',detalle:citaFechaCorta(post.fecha,post.hora)};
+      if(ST_GANADOS.has(l.status))return{tipo:'recuperada',detalle:l.status};
+      const hrs=cerr?(Date.now()-cerr)/3600000:999;
+      if(hrs<24)return{tipo:'sin_gestion',detalle:Math.max(1,Math.round(hrs))+' h sin gestion'};
+      return{tipo:'perdida',detalle:Math.round(hrs/24)+' d sin gestion'};
+    };
+
     const filas=[];
     (leads||[]).forEach(l=>{
       if(!l)return;
+      const todas=[l.cita].concat(Array.isArray(l.citasPrevias)?l.citasPrevias:[]).filter(Boolean);
       const add=(c,arch)=>{
         if(!c||!c.fecha||c.fecha<desde||c.fecha>hasta)return;
+        const seg=arch?seguimientoDe(l,c,todas):null;
         filas.push({
+          seguimiento:seg?seg.tipo:'',seguimientoDetalle:seg?seg.detalle:'',
           id:l.id,fecha:c.fecha,hora:c.hora||'',tipo:esLeadCompra(l)?'compra':'venta',
           cliente:l.name||'Cliente',vehiculo:c.vehiculo||'Por definir',patente:c.patente||'',
           vendedor:nom(l.assignedTo),vendedorUser:l.assignedTo||'',
@@ -3355,7 +3374,8 @@ app.get('/api/monitor',async(req,res)=>{
 
     const citas=filas
       .filter(x=>!fVend||x.vendedorUser===fVend)
-      .filter(x=>!fEst||x.estado===fEst)
+      // Los filtros que empiezan con "_" son de seguimiento, no de estado
+      .filter(x=>!fEst||(fEst.charAt(0)==='_'?x.seguimiento===fEst.slice(1):x.estado===fEst))
       .sort((a2,b2)=>(a2.fecha+a2.hora).localeCompare(b2.fecha+b2.hora));
 
     // Preparacion: solo ventas vigentes con patente, agrupadas por auto.
@@ -3379,7 +3399,8 @@ app.get('/api/monitor',async(req,res)=>{
       preparacion:Object.keys(prep).map(k=>prep[k]).sort((x,y)=>String(x.horas[0]).localeCompare(String(y.horas[0]))),
       resumen:{total:citas.length,ventas:c(x=>x.tipo==='venta'),compras:c(x=>x.tipo==='compra'),
         presentes:c(x=>x.estado==='llego'||x.estado==='proceso'),cerradas:c(x=>x.estado==='cerrada'),
-        fallas:c(x=>x.estado==='falla'),reagendadas:c(x=>x.estado==='reagendada'),
+        fallas:c(x=>x.estado==='falla'),reagendadas:c(x=>x.seguimiento==='reagendada'),
+        perdidas:c(x=>x.seguimiento==='perdida'),sinGestion:c(x=>x.seguimiento==='sin_gestion'),
         listos:c(x=>x.preparado)}});
   }catch(e){console.error('[MONITOR]',e.message);res.status(500).json({error:'Error interno'});}
 });
