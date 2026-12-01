@@ -1750,6 +1750,7 @@ async function ejecutarAnalisisIA(){
 <div id="agendaHistory" style="margin-top:10px;max-height:160px;overflow-y:auto;display:none;flex-direction:column;gap:6px;border-top:1px solid var(--bd);padding-top:10px"></div>
   </div>
 </div>
+<div id="citaBlock" style="margin-top:10px;padding:10px;background:var(--p2);border-radius:8px;border:1px solid var(--bd)"><h4 style="margin-bottom:7px">🚗 Visita agendada</h4><div id="citaActual" style="display:none;font-size:12px;color:var(--tx);margin-bottom:8px"></div><div id="citaEstados" style="display:none;gap:6px;flex-wrap:wrap;margin-bottom:8px"></div><div id="citaMotivoWrap" style="display:none;gap:6px;margin-bottom:8px"><input type="text" id="citaMotivo" placeholder="Motivo (obligatorio)" style="flex:1;min-width:160px;padding:6px 9px;background:var(--p3);border:1px solid var(--bd);color:var(--tx);border-radius:7px;font-size:12px;font-family:inherit"><button id="citaMotivoOk" class="bp" style="padding:6px 12px;font-size:12px;white-space:nowrap">Confirmar</button></div><div id="citaForm" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><input type="date" id="citaFecha" style="padding:6px 9px;background:var(--p3);border:1px solid var(--bd);color:var(--tx);border-radius:7px;font-size:12px;font-family:inherit;color-scheme:dark"><input type="time" id="citaHora" step="900" style="padding:6px 9px;background:var(--p3);border:1px solid var(--bd);color:var(--tx);border-radius:7px;font-size:12px;font-family:inherit;color-scheme:dark"><select id="citaPatente" style="flex:1;min-width:170px;padding:6px 9px;background:var(--p3);border:1px solid var(--bd);color:var(--tx);border-radius:7px;font-size:12px;font-family:inherit"><option value="">Vehículo por definir</option></select><input type="text" id="citaPatenteLibre" placeholder="Patente del cliente" style="display:none;flex:1;min-width:150px;text-transform:uppercase;padding:6px 9px;background:var(--p3);border:1px solid var(--bd);color:var(--tx);border-radius:7px;font-size:12px;font-family:inherit"><button id="citaBtn" class="bp" style="padding:6px 12px;font-size:12px;white-space:nowrap">Agendar visita</button></div><div id="citaInfo" style="margin-top:6px;font-size:11px;color:var(--tm)"></div></div>
 <button class="pm" id="btnResumen" style="background:var(--as);color:var(--ac);border:1px solid var(--ac);margin-bottom:8px">🧠 Generar Resumen IA</button>
 <button class="pm" id="mSv">Guardar cambios</button>
 </div>
@@ -3110,7 +3111,113 @@ $('nuCn').addEventListener('click',()=>{$('nuF').style.display='none';$('addUB')
 $('nuSv').addEventListener('click',async()=>{const btn=$('nuSv');btn.disabled=true;btn.textContent='…';try{const u=$('nuU').value.trim(),pw=$('nuPw').value.trim()||'demo',n=$('nuN').value.trim(),r=$('nuR').value,ph=$('nuPh').value.trim(),st=$('nuSt').value;if(!u||!n)throw new Error('Username y nombre requeridos');const perms={};['operacion','leads','chileautos','espera','compras','pipeline','analitica','equipo','inventario','bi','analisis','auditoria','config'].forEach(mod=>{const sel=document.querySelector('input[name="perm_'+mod+'"]:checked');perms[mod]=sel?parseInt(sel.value):0;});const canReassign=$('nuCanReassign')?.checked||false;await api('POST','/api/users',{username:u,password:pw,name:n,role:r,phone:ph,status:st,permissions:perms,canReassign});toast(u+' creado ✓');[$('nuU'),$('nuPw'),$('nuN'),$('nuPh')].forEach(i=>i.value='');if($('nuCanReassign'))$('nuCanReassign').checked=false;$('nuF').style.display='none';$('addUB').style.display='';await loadUsers();}catch(e){toast(e.message,true);}finally{btn.disabled=false;btn.textContent='Crear';}});
 const ALL_ST=['esperando_respuesta_chileautos','esperando_respuesta_general','Nuevo','En Proceso','Contactado','Calificado','Negociación','Agendado','Reservado','Seguimiento','Cerrado','Abandonado','Peritaje','Negociando Compra','Oferta Lanzada','Comprado','Descartado'];
 function findLead(id){let l=S.leads.find(x=>x.id===id);if(l)return l;for(const v of S.team||[]){const f=(v.leads||[]).find(x=>x.id===id);if(f)return f;}return null;}
-function openModal(id){S.mid=id;renderModal();$('mbg').classList.add('show');(function(){var mp=document.getElementById('mMainPane'),hp=document.getElementById('mHistPane'),g=document.getElementById('mtabGestion'),h=document.getElementById('mtabHistorial');if(mp){mp.style.display='grid';if(hp)hp.style.display='none';var _gp=document.getElementById('mGestion2Pane');if(_gp)_gp.style.display='none';if(g){g.style.color='var(--ac)';g.style.borderBottomColor='var(--ac)';}if(h){h.style.color='var(--tm)';h.style.borderBottomColor='transparent';}var _g2=document.getElementById('mtabGestion2');if(_g2){_g2.style.color='var(--tm)';_g2.style.borderBottomColor='transparent';}}})();
+
+// ─── VISITA AGENDADA (monitor de sala) ───────────────────────────────────
+var CITA_INV=null;
+var CITA_PEND=null;
+var CITA_LBL={agendada:'Agendada',confirmada:'Confirmada',llego:'Lleg\u00f3 a sucursal',proceso:'En negociaci\u00f3n',cerrada:'Venta cerrada',falla:'No asisti\u00f3',reagendada:'Reagendada'};
+var CITA_COL={agendada:'#64748b',confirmada:'#06b6d4',llego:'#22c55e',proceso:'#a855f7',cerrada:'#16a34a',falla:'#ef4444',reagendada:'#f59e0b'};
+function citaEsCompra(l){return !!(l&&(l.isCompraRmg===true||l.source==='Compramos tu Auto'||l.source==='Compra Directa'));}
+async function citaInv(){
+  if(CITA_INV)return CITA_INV;
+  try{var inv=await api('GET','/api/inventory');CITA_INV=Array.isArray(inv)?inv:[];}catch(e){CITA_INV=[];}
+  return CITA_INV;
+}
+async function renderCita(){
+  var blk=$('citaBlock');if(!blk)return;
+  var l=findLead(S.mid);if(!l){blk.style.display='none';return;}
+  blk.style.display='';
+  var esCompra=citaEsCompra(l);
+  var sel=$('citaPatente'),libre=$('citaPatenteLibre');
+  if(esCompra){sel.style.display='none';libre.style.display='';}
+  else{
+    sel.style.display='';libre.style.display='none';
+    if(sel.options.length<2){
+      var inv=await citaInv();
+      inv.filter(function(x){return x&&x.patente;}).forEach(function(x){
+        var o=document.createElement('option');o.value=x.patente;
+        o.textContent=(x.model||x.brand||'Auto')+(x.year?' '+x.year:'')+' \u00b7 '+x.patente+(x.estado==='reservado'?' (reservado)':'');
+        o.dataset.veh=(x.model||x.brand||'')+(x.year?' '+x.year:'')+(x.color?' '+x.color:'');
+        o.dataset.link=x.link||'';
+        sel.appendChild(o);
+      });
+    }
+  }
+  var c=l.cita;
+  if(c){
+    var col=CITA_COL[c.estado]||'var(--ac)';
+    $('citaActual').style.display='';
+    $('citaActual').innerHTML='<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
+      +'<span style="font-size:15px;font-weight:700">'+esc(c.fecha)+' '+esc(c.hora)+'</span>'
+      +'<span style="background:'+col+'22;color:'+col+';border:1px solid '+col+';padding:2px 8px;border-radius:5px;font-size:10.5px;font-weight:700;text-transform:uppercase">'+(CITA_LBL[c.estado]||c.estado)+'</span>'
+      +'<span style="background:'+(esCompra?'rgba(240,163,60,.15)':'rgba(15,122,229,.15)')+';color:'+(esCompra?'#b45309':'var(--ac)')+';padding:2px 8px;border-radius:5px;font-size:10.5px;font-weight:700;text-transform:uppercase">'+(esCompra?'Compra':'Venta')+'</span>'
+      +'</div><div style="margin-top:4px;color:var(--ts)">'+esc(c.vehiculo||'Veh\u00edculo por definir')+(c.patente?' <b>('+esc(c.patente)+')</b>':'')+'</div>';
+    var btns=[['confirmada','Confirmar'],['llego','Lleg\u00f3'],['proceso','En negociaci\u00f3n'],['cerrada','Venta cerrada'],['falla','No asisti\u00f3'],['_reag','Reagendar'],['_del','Anular']];
+    $('citaEstados').style.display='flex';
+    $('citaEstados').innerHTML=btns.map(function(b){
+      var cc=CITA_COL[b[0]]||'var(--tm)';
+      return '<button type="button" data-ce="'+b[0]+'" style="padding:6px 11px;border-radius:6px;font-size:11.5px;font-weight:700;cursor:pointer;border:1px solid '+cc+';background:'+cc+'1a;color:'+cc+';font-family:inherit">'+b[1]+'</button>';
+    }).join('');
+    Array.prototype.forEach.call($('citaEstados').querySelectorAll('[data-ce]'),function(b){
+      b.addEventListener('click',function(){citaAccion(b.dataset.ce);});
+    });
+    $('citaForm').style.display='none';
+    $('citaInfo').textContent='Agend\u00f3: '+(c.por||'-');
+  }else{
+    $('citaActual').style.display='none';
+    $('citaEstados').style.display='none';
+    $('citaForm').style.display='flex';
+    $('citaInfo').textContent=l.status==='Agendado'?'\u26a0\ufe0f Este lead est\u00e1 en Agendado pero no tiene visita cargada \u2014 no aparece en el monitor.':'';
+  }
+  $('citaMotivoWrap').style.display='none';
+}
+async function citaEnviar(body,msgOk){
+  try{
+    var up=await api('POST','/api/leads/'+S.mid+'/cita',body);
+    var i=S.leads.findIndex(function(x){return x.id===S.mid;});
+    if(i!==-1)S.leads[i]=Object.assign({},S.leads[i],up);
+    toast(msgOk);
+    await renderCita();
+    renderModal();
+    refresh();
+  }catch(e){toast('Error: '+e.message,true);}
+}
+function citaAccion(a){
+  var l=findLead(S.mid);if(!l)return;
+  if(a==='_reag'){$('citaForm').style.display='flex';$('citaInfo').textContent='Elige la nueva fecha y hora, luego Agendar visita.';return;}
+  if(a==='falla'||a==='_del'){
+    CITA_PEND=a;
+    $('citaMotivoWrap').style.display='flex';
+    $('citaMotivo').value='';$('citaMotivo').focus();
+    return;
+  }
+  citaEnviar({estado:a},'Visita actualizada \u2713');
+}
+
+document.addEventListener('DOMContentLoaded',function(){
+  var b=$('citaBtn');if(b)b.addEventListener('click',async function(){
+    var l=findLead(S.mid);if(!l)return;
+    var f=$('citaFecha').value,h=$('citaHora').value;
+    if(!f||!h){toast('Indica fecha y hora de la visita',true);return;}
+    var pat='',veh='',link='';
+    if(citaEsCompra(l)){pat=($('citaPatenteLibre').value||'').toUpperCase().trim();veh=(l.interest||'Veh\u00edculo del cliente').slice(0,60);}
+    else{
+      var o=$('citaPatente').options[$('citaPatente').selectedIndex];
+      pat=$('citaPatente').value||'';veh=(o&&o.dataset.veh)||'';link=(o&&o.dataset.link)||'';
+    }
+    b.disabled=true;b.textContent='\u2026';
+    await citaEnviar({fecha:f,hora:h,patente:pat,vehiculo:veh,link:link},'Visita agendada \u2713');
+    b.disabled=false;b.textContent='Agendar visita';
+  });
+  var m=$('citaMotivoOk');if(m)m.addEventListener('click',function(){
+    var txt=($('citaMotivo').value||'').trim();
+    if(!txt){toast('Escribe el motivo',true);return;}
+    if(CITA_PEND==='_del')citaEnviar({borrar:true,nota:'Anulada: '+txt},'Visita anulada');
+    else citaEnviar({estado:'falla',motivo:txt},'Marcada como no asistida');
+    CITA_PEND=null;
+  });
+});
+function openModal(id){S.mid=id;renderModal();renderCita();$('mbg').classList.add('show');(function(){var mp=document.getElementById('mMainPane'),hp=document.getElementById('mHistPane'),g=document.getElementById('mtabGestion'),h=document.getElementById('mtabHistorial');if(mp){mp.style.display='grid';if(hp)hp.style.display='none';var _gp=document.getElementById('mGestion2Pane');if(_gp)_gp.style.display='none';if(g){g.style.color='var(--ac)';g.style.borderBottomColor='var(--ac)';}if(h){h.style.color='var(--tm)';h.style.borderBottomColor='transparent';}var _g2=document.getElementById('mtabGestion2');if(_g2){_g2.style.color='var(--tm)';_g2.style.borderBottomColor='transparent';}}})();
   // Marcar como leído si tiene mensajes sin leer
   const _lead=findLead(id);if(_lead&&_lead.unread){api('PATCH','/api/leads/'+id,{status:_lead.status}).then(r=>{const idx=S.leads.findIndex(x=>x.id==id);if(idx>-1){S.leads[idx].unread=false;}checkNotifications();}).catch(()=>{});}
   const lead=findLead(id);

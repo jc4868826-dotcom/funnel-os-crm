@@ -3217,6 +3217,16 @@ app.post('/api/leads/:id/cita',auth(),async(req,res)=>{
   const prev=l.cita||null;
   const nota=(txt)=>l.notes.push({content:txt,author:'Sistema',ts:Date.now()});
 
+  // Borrar la cita vigente (limpieza / error de carga). No toca el status.
+  if(b.borrar===true){
+    if(!prev)return res.json(l);
+    l.citasPrevias.push(Object.assign({},prev,{estado:'anulada',cerradaAt:new Date().toISOString()}));
+    l.cita=null;
+    nota('[CITA ANULADA] Se elimino la visita del '+citaFechaCorta(prev.fecha,prev.hora)+'. Por: '+quien);
+    await tWrite(F.leads,req.tenant,leads);
+    return res.json(l);
+  }
+
   if(b.fecha!==undefined||b.hora!==undefined){
     // ---- (a) agendar o reagendar -----------------------------------------
     if(!citaFechaOk(b.fecha))return res.status(400).json({error:'Fecha invalida (YYYY-MM-DD)'});
