@@ -67,6 +67,15 @@ async function notifyTenantPush(tenant,leads){
 app.use(require('compression')({filter:(req,res)=>{const ct=String(res.getHeader('Content-Type')||'');if(ct.includes('event-stream'))return false;return require('compression').filter(req,res);}}));
 app.use(express.json({limit:'2mb'}));
 app.use((req,res,next)=>{res.header('Access-Control-Allow-Origin','*');res.header('Access-Control-Allow-Headers','Content-Type,X-Auth-Token,Authorization');res.header('Access-Control-Allow-Methods','GET,POST,PUT,PATCH,DELETE,OPTIONS');if(req.method==='OPTIONS')return res.sendStatus(200);next();});
+// PREPARADOR-GUARD: el rol 'preparador' solo puede marcar autos listos. Cualquier
+// otra escritura sobre leads le queda cerrada, aunque conozca el endpoint.
+app.use((req,res,next)=>{
+  if(req.method==='GET')return next();
+  const s=sessions.get(req.header('X-Auth-Token')||req.query.token||'');
+  if(s&&s.user&&s.user.role==='preparador'&&!/^\/api\/leads\/[^\/]+\/cita\/preparado$/.test(req.path))
+    return res.status(403).json({error:'Sin permisos'});
+  next();
+});
 // ── ERP-MCP: conector del ERP RMG Autos (carpeta aislada erp-mcp/, no usa /var/data) ──
 try{app.use('/erp-mcp',require('./erp-mcp')());console.log('[ERP-MCP] montado en /erp-mcp');}catch(e){console.error('[ERP-MCP] no montado:',e.message);}
 
@@ -1275,7 +1284,7 @@ const auth=(...roles)=>async(req,res,next)=>{
   req.user=sess.user;req.tenant=sess.tenant;next();
 };
 const isOnlyVendedor = (u) => u.role === 'vendedor';
-const byRole=(leads,user)=>(user.role==='vendedor'||user.role==='tasador')?leads.filter(l=>l.assignedTo===user.username):leads;
+const byRole=(leads,user)=>(user.role==='vendedor'||user.role==='tasador'||user.role==='preparador')?leads.filter(l=>l.assignedTo===user.username):leads;
 
 function defaultPermsForRole(role) {
   if (role === 'admin') {
@@ -1288,6 +1297,14 @@ function defaultPermsForRole(role) {
       operacion: 2, leads: 3, chileautos: 2, espera: 2, compras: 2,
       pipeline: 3, analitica: 2, equipo: 2, inventario: 2,
       bi: 0, analisis: 2, auditoria: 2, config: 0
+    };
+  }
+  if (role === 'preparador') {
+    // Prepara los autos para las visitas: solo necesita el monitor del dia.
+    return {
+      operacion: 0, leads: 0, chileautos: 0, espera: 0, compras: 0,
+      pipeline: 0, analitica: 0, equipo: 0, inventario: 1,
+      bi: 0, analisis: 0, auditoria: 0, config: 0
     };
   }
   if (role === 'tasador') {
@@ -3268,16 +3285,36 @@ app.post('/api/leads/:id/cita',auth(),async(req,res)=>{
   res.json(l);
 });
 
+// --- POST /api/leads/:id/cita/preparado -----------------------------------
+// Tick del preparador: carril paralelo al estado de la cita (el auto puede estar
+// listo mucho antes de que llegue el cliente).
+app.post('/api/leads/:id/cita/preparado',auth(),async(req,res)=>{
+  const leads=await tRead(F.leads,req.tenant);
+  const idx=leads.findIndex(x=>x.id==req.params.id);
+  if(idx===-1)return res.status(404).json({error:'No encontrado'});
+  const l=leads[idx];
+  if(!l.cita)return res.status(400).json({error:'Este lead no tiene una visita agendada'});
+  const ok=req.body&&req.body.ok===false?false:true;
+  const quien=req.user.name||req.user.username;
+  l.notes=Array.isArray(l.notes)?l.notes:[];
+  l.cita.preparado=ok?{ok:true,por:quien,ts:Date.now()}:null;
+  l.notes.push({content:(ok?'[AUTO LISTO] ':'[AUTO PENDIENTE] ')+(l.cita.vehiculo||'')+(l.cita.patente?' ('+l.cita.patente+')':'')+' para la visita del '+citaFechaCorta(l.cita.fecha,l.cita.hora)+'. Por: '+quien,author:'Sistema',ts:Date.now()});
+  await tWrite(F.leads,req.tenant,leads);
+  res.json(l);
+});
+
 // --- GET /api/monitor ------------------------------------------------------
 // Lectura publica con token persistente (config.json), pensada para una TV sin
 // login. Devuelve solo lo que puede verse en una pantalla abierta: sin telefono,
 // sin precios, sin notas.
 app.get('/api/monitor',async(req,res)=>{
   try{
-    const tenant=String(req.query.tenant||'demo_automotora');
+    // Dos vias de acceso: token de la TV (solo lectura) o sesion del CRM.
+    const sess=sessions.get(req.header('X-Auth-Token')||'');
+    const tenant=sess?sess.tenant:String(req.query.tenant||'demo_automotora');
     const cfg=await tRead(F.config,tenant,{});
     const tok=cfg.monitorToken||process.env.MONITOR_TOKEN||'';
-    if(!tok||String(req.query.t||'')!==String(tok))return res.status(401).json({error:'Token invalido'});
+    if(!sess&&(!tok||String(req.query.t||'')!==String(tok)))return res.status(401).json({error:'Token invalido'});
     const d=String(req.query.d||'hoy');
     const fecha=d==='manana'?santiagoDiaStr(1):(citaFechaOk(d)?d:santiagoDiaStr(0));
     const leads=await tRead(F.leads,tenant);
@@ -3286,14 +3323,18 @@ app.get('/api/monitor',async(req,res)=>{
     const citas=(leads||[]).filter(l=>l&&l.cita&&l.cita.fecha===fecha).map(l=>({
       id:l.id,hora:l.cita.hora||'',tipo:esLeadCompra(l)?'compra':'venta',
       cliente:l.name||'Cliente',vehiculo:l.cita.vehiculo||'Por definir',
-      patente:l.cita.patente||'',vendedor:nom(l.assignedTo),estado:l.cita.estado||'agendada'
+      patente:l.cita.patente||'',vendedor:nom(l.assignedTo),vendedorUser:l.assignedTo||'',
+      estado:l.cita.estado||'agendada',
+      preparado:!!(l.cita.preparado&&l.cita.preparado.ok),
+      preparadoPor:(l.cita.preparado&&l.cita.preparado.por)||''
     })).sort((a,b)=>String(a.hora).localeCompare(String(b.hora)));
     // Preparacion de autos: solo ventas con patente, agrupadas por auto y
     // ordenadas por la hora mas temprana en que se necesita.
     const prep={};
     citas.filter(x=>x.tipo==='venta'&&x.patente).forEach(x=>{
-      if(!prep[x.patente])prep[x.patente]={patente:x.patente,vehiculo:x.vehiculo,horas:[],clientes:[]};
-      prep[x.patente].horas.push(x.hora);prep[x.patente].clientes.push(x.cliente);
+      if(!prep[x.patente])prep[x.patente]={patente:x.patente,vehiculo:x.vehiculo,horas:[],clientes:[],preparado:false,ids:[]};
+      prep[x.patente].horas.push(x.hora);prep[x.patente].clientes.push(x.cliente);prep[x.patente].ids.push(x.id);
+      if(x.preparado)prep[x.patente].preparado=true;
     });
     const c=(f)=>citas.filter(f).length;
     res.json({fecha,generado:new Date().toISOString(),citas,

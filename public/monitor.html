@@ -14,71 +14,96 @@
 html,body{height:100%}
 body{background:var(--bg);color:var(--tx);font-family:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
   -webkit-font-smoothing:antialiased;display:flex;flex-direction:column;overflow:hidden}
-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 22px;
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 20px;
   background:linear-gradient(180deg,#0B1F3A,#081831);border-bottom:1px solid var(--bd)}
-.brand{display:flex;align-items:baseline;gap:12px;min-width:0}
-.brand b{font-size:clamp(16px,1.6vw,24px);font-weight:800;letter-spacing:.02em}
-.brand span{font-size:10px;font-weight:700;letter-spacing:.18em;color:var(--tm);text-transform:uppercase;white-space:nowrap}
+.brand{display:flex;align-items:baseline;gap:10px;min-width:0}
+.brand b{font-size:clamp(15px,1.5vw,23px);font-weight:800}
+.brand span{font-size:9.5px;font-weight:700;letter-spacing:.16em;color:var(--tm);text-transform:uppercase;white-space:nowrap}
 .tabs{display:flex;gap:6px;background:#06101F;border:1px solid var(--bd);border-radius:999px;padding:4px}
-.tab{border:0;background:transparent;color:var(--tm);font:inherit;font-size:clamp(11px,1vw,14px);font-weight:700;
-  letter-spacing:.1em;text-transform:uppercase;padding:8px 18px;border-radius:999px;cursor:pointer}
+.tab{border:0;background:transparent;color:var(--tm);font:inherit;font-size:clamp(10.5px,.95vw,13px);font-weight:700;
+  letter-spacing:.09em;text-transform:uppercase;padding:8px 16px;border-radius:999px;cursor:pointer}
 .tab.on{background:var(--ac);color:#fff}
 .clock{text-align:right;line-height:1}
-.clock .h{font-size:clamp(22px,2.6vw,40px);font-weight:200;font-variant-numeric:tabular-nums}
-.clock .d{font-size:10px;font-weight:700;letter-spacing:.14em;color:var(--tm);text-transform:uppercase;margin-top:4px}
+.clock .h{font-size:clamp(20px,2.4vw,36px);font-weight:200;font-variant-numeric:tabular-nums}
+.clock .d{font-size:9.5px;font-weight:700;letter-spacing:.13em;color:var(--tm);text-transform:uppercase;margin-top:4px}
 .kpis{display:flex;gap:1px;background:var(--bd)}
-.kpi{flex:1;background:#09192F;padding:10px 16px}
-.kpi i{display:block;font-size:9.5px;font-weight:700;letter-spacing:.14em;color:var(--tm);text-transform:uppercase;font-style:normal}
-.kpi b{font-size:clamp(18px,2vw,30px);font-weight:300;font-variant-numeric:tabular-nums}
+.kpi{flex:1;background:#09192F;padding:9px 14px}
+.kpi i{display:block;font-size:9px;font-weight:700;letter-spacing:.13em;color:var(--tm);text-transform:uppercase;font-style:normal}
+.kpi b{font-size:clamp(17px,1.9vw,28px);font-weight:300;font-variant-numeric:tabular-nums}
 main{flex:1;overflow-y:auto;padding:0 10px}
 table{width:100%;border-collapse:collapse;table-layout:fixed}
-thead th{font-size:9.5px;font-weight:700;letter-spacing:.16em;color:var(--tm);text-transform:uppercase;
-  text-align:left;padding:12px 14px;border-bottom:1px solid var(--bd);position:sticky;top:0;background:var(--bg)}
+thead th{font-size:9px;font-weight:700;letter-spacing:.15em;color:var(--tm);text-transform:uppercase;
+  text-align:left;padding:11px 12px;border-bottom:1px solid var(--bd);position:sticky;top:0;background:var(--bg);z-index:2}
 tbody tr{background:var(--row);border-bottom:1px solid #09192F}
 tbody tr:nth-child(even){background:var(--row2)}
-tbody tr.past{opacity:.38}
+tbody tr.clic{cursor:pointer}
+tbody tr.clic:hover{background:#15396B}
+tbody tr.fin{opacity:.5}
 tbody tr.next{box-shadow:inset 4px 0 0 var(--ac);animation:pulse 2.4s infinite}
+tbody tr.late{box-shadow:inset 4px 0 0 var(--warn);background:rgba(245,158,11,.10)}
+tbody tr.vlate{box-shadow:inset 4px 0 0 var(--bad);background:rgba(239,68,68,.12);animation:alarma 2s infinite}
 @keyframes pulse{0%,100%{background:var(--row)}50%{background:#123563}}
-td{padding:14px;font-size:clamp(13px,1.35vw,22px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-td.hora{font-weight:300;font-size:clamp(18px,2.1vw,34px);font-variant-numeric:tabular-nums}
-td.pat{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-weight:700;letter-spacing:.08em}
+@keyframes alarma{0%,100%{background:rgba(239,68,68,.12)}50%{background:rgba(239,68,68,.26)}}
+td{padding:12px;font-size:clamp(12px,1.25vw,20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+td.hora{font-weight:300;font-size:clamp(17px,2vw,31px);font-variant-numeric:tabular-nums}
+td.pat{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-weight:700;letter-spacing:.07em}
 td.cli{font-weight:600}
-.flag{display:inline-block;padding:5px 12px;border-radius:5px;font-size:clamp(9.5px,.9vw,13px);font-weight:800;
-  letter-spacing:.12em;text-transform:uppercase}
+.atraso{display:block;font-size:10px;font-weight:800;letter-spacing:.1em;color:var(--warn);text-transform:uppercase;margin-top:2px}
+.atraso.r{color:var(--bad)}
+.flag{display:inline-block;padding:4px 11px;border-radius:5px;font-size:clamp(9px,.85vw,12px);font-weight:800;
+  letter-spacing:.11em;text-transform:uppercase}
 .f-venta{background:rgba(15,122,229,.18);color:#6FB6FF;box-shadow:inset 0 0 0 1px rgba(15,122,229,.55)}
 .f-compra{background:rgba(240,163,60,.16);color:#F7C27E;box-shadow:inset 0 0 0 1px rgba(240,163,60,.5)}
-.st{display:inline-flex;align-items:center;gap:9px;font-size:clamp(11px,1.1vw,17px);font-weight:700}
-.dot{width:11px;height:11px;border-radius:50%;flex:0 0 auto}
+.st{display:inline-flex;align-items:center;gap:8px;font-size:clamp(10.5px,1.05vw,16px);font-weight:700}
+.dot{width:10px;height:10px;border-radius:50%;flex:0 0 auto}
 .st.agendada{color:#9FB6D4} .st.agendada .dot{background:#5C7CA3}
 .st.confirmada{color:#6FE3F5} .st.confirmada .dot{background:var(--conf);box-shadow:0 0 10px var(--conf)}
 .st.llego{color:#7BEFA5} .st.llego .dot{background:var(--ok);box-shadow:0 0 12px var(--ok)}
 .st.proceso{color:#D8B4FE} .st.proceso .dot{background:var(--neg);box-shadow:0 0 12px var(--neg)}
 .st.cerrada{color:#86EFAC} .st.cerrada .dot{background:var(--ok);box-shadow:0 0 16px var(--ok)}
-.st.reagendada{color:#FCD34D} .st.reagendada .dot{background:var(--warn);box-shadow:0 0 10px var(--warn)}
-.st.falla{color:#FCA5A5} .st.falla .dot{background:var(--bad);box-shadow:0 0 10px var(--bad)}
-.prep{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;padding:16px 4px}
-.card{background:var(--row);border:1px solid var(--bd);border-left:4px solid var(--ac);border-radius:10px;padding:14px 16px}
-.card .p{font-family:ui-monospace,Menlo,monospace;font-size:clamp(16px,1.6vw,24px);font-weight:700;letter-spacing:.08em}
-.card .v{font-size:13px;color:var(--tx);margin-top:4px}
-.card .h{font-size:12px;color:var(--warn);font-weight:700;margin-top:8px;letter-spacing:.06em}
+.st.reagendada{color:#FCD34D} .st.reagendada .dot{background:var(--warn)}
+.st.falla{color:#FCA5A5} .st.falla .dot{background:var(--bad)}
+.prepTag{display:inline-flex;align-items:center;gap:6px;font-size:clamp(10px,1vw,15px);font-weight:800;letter-spacing:.05em}
+.prepTag.si{color:#7BEFA5} .prepTag.no{color:#FCD34D} .prepTag.na{color:var(--tm);font-weight:600}
+.prep{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;padding:16px 4px}
+.card{background:var(--row);border:1px solid var(--bd);border-left:4px solid var(--warn);border-radius:10px;padding:14px 16px}
+.card.ok{border-left-color:var(--ok);opacity:.75}
+.card.clic{cursor:pointer}
+.card.clic:hover{background:#15396B}
+.card .p{font-family:ui-monospace,Menlo,monospace;font-size:clamp(15px,1.5vw,22px);font-weight:700;letter-spacing:.07em}
+.card .v{font-size:13px;margin-top:4px}
+.card .h{font-size:12px;color:var(--warn);font-weight:700;margin-top:8px}
+.card.ok .h{color:var(--ok)}
 .card .c{font-size:11px;color:var(--tm);margin-top:4px}
-.card.urg{border-left-color:var(--warn)}
-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
-  padding:12px 22px;background:#06101F;border-top:1px solid var(--bd)}
-.leg{display:flex;gap:18px;flex-wrap:wrap}
-.leg div{display:flex;align-items:center;gap:7px;font-size:10.5px;font-weight:700;letter-spacing:.08em;color:var(--tm);text-transform:uppercase}
-.live{display:flex;align-items:center;gap:8px;font-size:10.5px;font-weight:700;letter-spacing:.1em;color:var(--tm);text-transform:uppercase}
+/* Panel de acciones (solo dentro del CRM) */
+.panel{position:fixed;left:0;right:0;bottom:0;background:#0B1F3A;border-top:2px solid var(--ac);
+  padding:14px 18px;display:none;flex-direction:column;gap:10px;box-shadow:0 -10px 30px rgba(0,0,0,.5);z-index:20}
+.panel.show{display:flex}
+.panel .hd{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.panel .hd b{font-size:15px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.acts button{padding:9px 14px;border-radius:7px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit}
+.cerrar{background:transparent;border:1px solid var(--bd);color:var(--tm);padding:7px 12px;border-radius:7px;cursor:pointer;font-family:inherit;font-size:12px}
+.motivo{display:none;gap:8px}
+.motivo.show{display:flex}
+.motivo input{flex:1;min-width:180px;padding:9px 12px;background:#06101F;border:1px solid var(--bd);color:var(--tx);
+  border-radius:7px;font-size:13px;font-family:inherit}
+footer{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+  padding:11px 20px;background:#06101F;border-top:1px solid var(--bd)}
+.leg{display:flex;gap:16px;flex-wrap:wrap}
+.leg div{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:700;letter-spacing:.07em;color:var(--tm);text-transform:uppercase}
+.live{display:flex;align-items:center;gap:8px;font-size:10px;font-weight:700;letter-spacing:.09em;color:var(--tm);text-transform:uppercase}
 .live i{width:8px;height:8px;border-radius:50%;background:var(--ok);animation:blink 1.6s infinite}
 .live.off i{background:var(--bad);animation:none}
 @keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
-.empty{padding:60px;text-align:center;color:var(--tm);font-size:14px;letter-spacing:.06em}
-@media(max-width:820px){.col-hide{display:none}}
+.empty{padding:50px;text-align:center;color:var(--tm);font-size:14px}
+@media(max-width:900px){.col-hide{display:none}}
 </style>
 </head>
 <body>
 
 <header>
-  <div class="brand"><b id="biz">RMG AUTOS</b><span>Monitor de agenda</span></div>
+  <div class="brand"><b>RMG AUTOS</b><span id="modoTag">Monitor de agenda</span></div>
   <div class="tabs">
     <button class="tab on" data-d="hoy">Hoy</button>
     <button class="tab" data-d="manana">Mañana</button>
@@ -99,23 +124,33 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:16px;fl
 <main>
   <table id="tabla">
     <thead><tr>
-      <th style="width:9%">Hora</th><th style="width:11%">Tipo</th><th style="width:20%">Cliente</th>
-      <th style="width:22%">Vehículo</th><th style="width:11%">Patente</th>
-      <th style="width:13%" class="col-hide">Ejecutivo</th><th style="width:14%">Estado</th>
+      <th style="width:9%">Hora</th><th style="width:9%">Tipo</th><th style="width:16%">Cliente</th>
+      <th style="width:19%">Vehículo</th><th style="width:10%">Patente</th>
+      <th style="width:11%">Auto</th>
+      <th style="width:12%" class="col-hide">Ejecutivo</th><th style="width:14%">Estado</th>
     </tr></thead>
     <tbody id="tb"></tbody>
   </table>
-  <div class="prep" id="prep" style="display:none"></div>
+  <div class="prep" id="prepWrap" style="display:none"></div>
   <div class="empty" id="empty" style="display:none">Sin citas agendadas para este día</div>
 </main>
+
+<div class="panel" id="panel">
+  <div class="hd"><b id="pTit">—</b><button class="cerrar" id="pCls">Cerrar</button></div>
+  <div class="acts" id="pActs"></div>
+  <div class="motivo" id="pMot">
+    <input type="text" id="pMotTxt" placeholder="Motivo (obligatorio)">
+    <button id="pMotOk" style="background:var(--ac);color:#fff;border:0;padding:9px 16px;border-radius:7px;font-weight:700;cursor:pointer;font-family:inherit">Confirmar</button>
+  </div>
+</div>
 
 <footer>
   <div class="leg">
     <div><span class="dot" style="background:#5C7CA3"></span>Agendada</div>
     <div><span class="dot" style="background:var(--conf)"></span>Confirmada</div>
     <div><span class="dot" style="background:var(--ok)"></span>Llegó / Vendido</div>
-    <div><span class="dot" style="background:var(--neg)"></span>En negociación</div>
-    <div><span class="dot" style="background:var(--warn)"></span>Reagendada</div>
+    <div><span class="dot" style="background:var(--neg)"></span>Negociación</div>
+    <div><span class="dot" style="background:var(--warn)"></span>Atrasada / Reagendada</div>
     <div><span class="dot" style="background:var(--bad)"></span>No asistió</div>
   </div>
   <div class="live" id="live"><i></i><span id="upd">Conectando…</span></div>
@@ -124,20 +159,35 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:16px;fl
 <script>
 (function(){
   var Q=new URLSearchParams(location.search);
+  var CRM=Q.get('crm')==='1';
   var TOKEN=Q.get('t')||'';
-  var TENANT=Q.get('tenant')||'demo_automotora';
-  var ROT=Q.get('rot')==='1';          // rota Hoy/Mañana cada 30 s
-  var REFRESH=20000;
+  var SESS=CRM?(localStorage.getItem('ft')||''):'';
+  var TENANT=Q.get('tenant')||localStorage.getItem('ftn')||'demo_automotora';
+  var ROT=Q.get('rot')==='1';
   var dia=(Q.get('d')==='manana')?'manana':'hoy';
   var vista='sala';
   var DATA={citas:[],preparacion:[],resumen:{}};
-  var ultimaOk=0;
+  var ME=null, ultimaOk=0, SEL=null, PEND=null;
 
   var LBL={agendada:'Agendada',confirmada:'Confirmada',llego:'Llegó',proceso:'En negociación',
            cerrada:'Vendido',reagendada:'Reagendada',falla:'No asistió'};
-  var $=function(id){return document.getElementById(id);};
+  var FIN={cerrada:1,falla:1,reagendada:1};
+  var $=function(i){return document.getElementById(i);};
   var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){
     return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]);});};
+  var hdr=function(){var h={'Content-Type':'application/json'};if(SESS)h['X-Auth-Token']=SESS;return h;};
+
+  function puedeEstado(x){
+    if(!CRM||!ME)return false;
+    if(ME.role==='admin'||ME.role==='supervisor')return true;
+    if(ME.role==='preparador')return false;
+    return x.vendedorUser===ME.username;
+  }
+  function puedePreparar(x){
+    return !!(CRM&&ME&&x.tipo==='venta'&&x.patente);
+  }
+
+  function minutos(h){return (+String(h).slice(0,2))*60 + (+String(h).slice(3));}
 
   function pintar(){
     var rows=DATA.citas||[], r=DATA.resumen||{};
@@ -146,61 +196,127 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:16px;fl
     $('k5').textContent=r.cerradas!=null?r.cerradas:'—'; $('k6').textContent=r.fallas!=null?r.fallas:'—';
 
     if(vista==='prep'){
-      $('tabla').style.display='none'; $('prep').style.display='grid';
+      $('tabla').style.display='none'; $('prepWrap').style.display='grid';
       var pr=DATA.preparacion||[];
-      $('empty').style.display=pr.length?'none':'block';
       $('empty').textContent='Sin autos que preparar para este día';
-      $('prep').innerHTML=pr.map(function(p,i){
-        return '<div class="card'+(i<2?' urg':'')+'">'
+      $('empty').style.display=pr.length?'none':'block';
+      $('prepWrap').innerHTML=pr.map(function(p){
+        var clic=CRM&&ME;
+        return '<div class="card'+(p.preparado?' ok':'')+(clic?' clic':'')+'" data-ids="'+esc(p.ids.join(','))+'" data-ok="'+(p.preparado?'1':'0')+'">'
           +'<div class="p">'+esc(p.patente)+'</div>'
           +'<div class="v">'+esc(p.vehiculo||'')+'</div>'
-          +'<div class="h">Listo antes de '+esc(p.horas[0])+(p.horas.length>1?' · '+p.horas.length+' visitas':'')+'</div>'
-          +'<div class="c">'+esc(p.clientes.join(' · '))+'</div></div>';
+          +'<div class="h">'+(p.preparado?'✓ LISTO':'⏳ Preparar antes de '+esc(p.horas[0]))
+            +(p.horas.length>1?' · '+p.horas.length+' visitas':'')+'</div>'
+          +'<div class="c">'+esc(p.clientes.join(' · '))+(clic?' — toca para marcar':'')+'</div></div>';
       }).join('');
+      if(CRM&&ME)Array.prototype.forEach.call($('prepWrap').querySelectorAll('.card'),function(el){
+        el.addEventListener('click',function(){
+          var ids=el.dataset.ids.split(',');var ok=el.dataset.ok!=='1';
+          Promise.all(ids.map(function(id){
+            return fetch('/api/leads/'+id+'/cita/preparado',{method:'POST',headers:hdr(),body:JSON.stringify({ok:ok})});
+          })).then(cargar);
+        });
+      });
       return;
     }
-    $('tabla').style.display=''; $('prep').style.display='none';
+
+    $('tabla').style.display=''; $('prepWrap').style.display='none';
     $('empty').textContent='Sin citas agendadas para este día';
     $('empty').style.display=rows.length?'none':'block';
 
     var now=new Date(), nowMin=now.getHours()*60+now.getMinutes(), nextIdx=-1;
-    if(dia==='hoy'){
-      for(var i=0;i<rows.length;i++){
-        var m=+String(rows[i].hora).slice(0,2)*60 + +String(rows[i].hora).slice(3);
-        if(m>=nowMin&&(rows[i].estado==='agendada'||rows[i].estado==='confirmada')){nextIdx=i;break;}
-      }
+    if(dia==='hoy')for(var i=0;i<rows.length;i++){
+      if(minutos(rows[i].hora)>=nowMin&&(rows[i].estado==='agendada'||rows[i].estado==='confirmada')){nextIdx=i;break;}
     }
     $('tb').innerHTML=rows.map(function(x,i){
-      var m=+String(x.hora).slice(0,2)*60 + +String(x.hora).slice(3);
-      var past=dia==='hoy'&&m<nowMin&&(x.estado==='agendada'||x.estado==='confirmada');
-      return '<tr class="'+(past?'past':'')+(i===nextIdx?' next':'')+'">'
-        +'<td class="hora">'+esc(x.hora)+'</td>'
+      var esperando=(x.estado==='agendada'||x.estado==='confirmada');
+      var tarde=dia==='hoy'&&esperando?nowMin-minutos(x.hora):-1;
+      var cls=FIN[x.estado]?'fin':'';
+      if(tarde>=20)cls='vlate'; else if(tarde>=1)cls='late'; else if(i===nextIdx)cls='next';
+      if(CRM&&(puedeEstado(x)||puedePreparar(x)))cls+=' clic';
+      var prep=x.tipo!=='venta'||!x.patente
+        ? '<span class="prepTag na">—</span>'
+        : (x.preparado?'<span class="prepTag si">✓ Listo</span>':'<span class="prepTag no">⏳ Pendiente</span>');
+      return '<tr class="'+cls+'" data-i="'+i+'">'
+        +'<td class="hora">'+esc(x.hora)
+          +(tarde>=1?'<span class="atraso'+(tarde>=20?' r':'')+'">Atrasada '+tarde+' min</span>':'')+'</td>'
         +'<td><span class="flag '+(x.tipo==='venta'?'f-venta':'f-compra')+'">'+esc(x.tipo)+'</span></td>'
         +'<td class="cli">'+esc(x.cliente)+'</td>'
         +'<td>'+esc(x.vehiculo)+'</td>'
         +'<td class="pat">'+esc(x.patente||'—')+'</td>'
+        +'<td>'+prep+'</td>'
         +'<td class="col-hide">'+esc(x.vendedor)+'</td>'
         +'<td><span class="st '+esc(x.estado)+'"><span class="dot"></span>'+(LBL[x.estado]||x.estado)+'</span></td>'
         +'</tr>';
     }).join('');
+    if(CRM&&ME)Array.prototype.forEach.call($('tb').querySelectorAll('tr[data-i]'),function(tr){
+      tr.addEventListener('click',function(){abrirPanel(rows[+tr.dataset.i]);});
+    });
   }
 
+  function abrirPanel(x){
+    if(!x||!(puedeEstado(x)||puedePreparar(x)))return;
+    SEL=x; PEND=null;
+    $('pTit').textContent=x.hora+'  ·  '+x.cliente+'  ·  '+x.vehiculo+(x.patente?' ('+x.patente+')':'');
+    var b=[];
+    if(puedePreparar(x))b.push([x.preparado?'_noprep':'_prep',x.preparado?'Marcar NO listo':'✓ Auto listo','#22C55E']);
+    if(puedeEstado(x)){
+      b.push(['confirmada','Confirmar','#06B6D4']);
+      b.push(['llego','Llegó','#22C55E']);
+      b.push(['proceso','En negociación','#A855F7']);
+      b.push(['cerrada','Venta cerrada','#16A34A']);
+      b.push(['falla','No asistió','#EF4444']);
+    }
+    $('pActs').innerHTML=b.map(function(o){
+      return '<button data-a="'+o[0]+'" style="border:1px solid '+o[2]+';background:'+o[2]+'1a;color:'+o[2]+'">'+o[1]+'</button>';
+    }).join('');
+    Array.prototype.forEach.call($('pActs').querySelectorAll('[data-a]'),function(bt){
+      bt.addEventListener('click',function(){accion(bt.dataset.a);});
+    });
+    $('pMot').classList.remove('show');
+    $('panel').classList.add('show');
+  }
+
+  function accion(a){
+    if(!SEL)return;
+    if(a==='_prep'||a==='_noprep'){
+      fetch('/api/leads/'+SEL.id+'/cita/preparado',{method:'POST',headers:hdr(),
+        body:JSON.stringify({ok:a==='_prep'})}).then(function(){cerrar();cargar();});
+      return;
+    }
+    if(a==='falla'){PEND='falla';$('pMot').classList.add('show');$('pMotTxt').value='';$('pMotTxt').focus();return;}
+    enviar({estado:a});
+  }
+  function enviar(body){
+    fetch('/api/leads/'+SEL.id+'/cita',{method:'POST',headers:hdr(),body:JSON.stringify(body)})
+      .then(function(r){return r.json();})
+      .then(function(j){if(j&&j.error)alert(j.error);cerrar();cargar();})
+      .catch(function(){cerrar();});
+  }
+  function cerrar(){$('panel').classList.remove('show');SEL=null;PEND=null;}
+
   function cargar(){
-    if(!TOKEN){$('upd').textContent='Falta el token en la URL';$('live').classList.add('off');return;}
-    fetch('/api/monitor?d='+dia+'&t='+encodeURIComponent(TOKEN)+'&tenant='+encodeURIComponent(TENANT),{cache:'no-store'})
-      .then(function(r){if(!r.ok)throw new Error(r.status===401?'Token inválido':'HTTP '+r.status);return r.json();})
+    var url,opts={cache:'no-store'};
+    if(CRM){
+      if(!SESS){$('upd').textContent='Abre el monitor desde el CRM';$('live').classList.add('off');return;}
+      url='/api/monitor?d='+dia; opts.headers={'X-Auth-Token':SESS};
+    }else{
+      if(!TOKEN){$('upd').textContent='Falta el token en la URL';$('live').classList.add('off');return;}
+      url='/api/monitor?d='+dia+'&t='+encodeURIComponent(TOKEN)+'&tenant='+encodeURIComponent(TENANT);
+    }
+    fetch(url,opts)
+      .then(function(r){if(!r.ok)throw new Error(r.status===401?'Sesión inválida':'HTTP '+r.status);return r.json();})
       .then(function(j){
         DATA=j; ultimaOk=Date.now();
         $('live').classList.remove('off');
-        $('upd').textContent='En vivo · '+new Date().toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});
+        $('upd').textContent=(CRM?'CRM · ':'En vivo · ')+new Date().toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});
         pintar();
       })
       .catch(function(e){
-        // No se borra la pantalla: se mantiene lo último bueno y se avisa.
         $('live').classList.add('off');
-        var mins=ultimaOk?Math.round((Date.now()-ultimaOk)/60000):null;
-        $('upd').textContent=(String(e.message).indexOf('Token')>-1)?'Token inválido'
-          :('Sin conexión'+(mins!=null?' · últimos datos hace '+mins+' min':''));
+        var m=ultimaOk?Math.round((Date.now()-ultimaOk)/60000):null;
+        $('upd').textContent=String(e.message).indexOf('Sesión')>-1?'Sesión inválida'
+          :('Sin conexión'+(m!=null?' · últimos datos hace '+m+' min':''));
       });
   }
 
@@ -211,25 +327,35 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:16px;fl
     $('fecha').textContent=base.toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long'});
   }
 
-  [].forEach.call(document.querySelectorAll('.tab'),function(b){
+  $('pCls').addEventListener('click',cerrar);
+  $('pMotOk').addEventListener('click',function(){
+    var t=($('pMotTxt').value||'').trim();
+    if(!t){$('pMotTxt').focus();return;}
+    if(PEND==='falla')enviar({estado:'falla',motivo:t});
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(b){
     b.addEventListener('click',function(){
-      [].forEach.call(document.querySelectorAll('.tab'),function(x){x.classList.remove('on');});
+      Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(x){x.classList.remove('on');});
       b.classList.add('on');
-      if(b.dataset.v==='prep'){vista='prep';}
-      else{vista='sala';dia=b.dataset.d;}
-      reloj();pintar();cargar();
+      if(b.dataset.v==='prep')vista='prep'; else {vista='sala';dia=b.dataset.d;}
+      cerrar();reloj();pintar();cargar();
     });
   });
 
+  if(CRM&&SESS){
+    $('modoTag').textContent='Monitor de agenda · modo CRM';
+    fetch('/api/me',{headers:{'X-Auth-Token':SESS}}).then(function(r){return r.json();})
+      .then(function(j){ME=j&&j.user?j.user:null;pintar();}).catch(function(){});
+  }
   reloj();pintar();cargar();
   setInterval(reloj,1000);
-  setInterval(cargar,REFRESH);
-  setInterval(function(){if(vista==='sala')pintar();},60000); // recalcula "próxima" y pasadas
+  setInterval(cargar,20000);
+  setInterval(function(){if(vista==='sala')pintar();},30000);
   if(ROT)setInterval(function(){
     if(vista!=='sala')return;
     dia=(dia==='hoy')?'manana':'hoy';
-    [].forEach.call(document.querySelectorAll('.tab'),function(x){
-      x.classList.toggle('on',x.dataset.d===dia);});
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(x){
+      if(x.dataset.d)x.classList.toggle('on',x.dataset.d===dia);});
     reloj();cargar();
   },30000);
 })();
