@@ -3325,16 +3325,20 @@ app.get('/api/monitor',async(req,res)=>{
       cliente:l.name||'Cliente',vehiculo:l.cita.vehiculo||'Por definir',
       patente:l.cita.patente||'',vendedor:nom(l.assignedTo),vendedorUser:l.assignedTo||'',
       estado:l.cita.estado||'agendada',
+      creadaAt:l.cita.creadaAt||'',agendoPor:l.cita.por||'',
       preparado:!!(l.cita.preparado&&l.cita.preparado.ok),
-      preparadoPor:(l.cita.preparado&&l.cita.preparado.por)||''
+      preparadoPor:(l.cita.preparado&&l.cita.preparado.por)||'',
+      preparadoTs:(l.cita.preparado&&l.cita.preparado.ts)||0
     })).sort((a,b)=>String(a.hora).localeCompare(String(b.hora)));
     // Preparacion de autos: solo ventas con patente, agrupadas por auto y
     // ordenadas por la hora mas temprana en que se necesita.
     const prep={};
     citas.filter(x=>x.tipo==='venta'&&x.patente).forEach(x=>{
-      if(!prep[x.patente])prep[x.patente]={patente:x.patente,vehiculo:x.vehiculo,horas:[],clientes:[],preparado:false,ids:[]};
+      if(!prep[x.patente])prep[x.patente]={patente:x.patente,vehiculo:x.vehiculo,horas:[],clientes:[],preparado:false,ids:[],creadaAt:'',preparadoTs:0,preparadoPor:''};
       prep[x.patente].horas.push(x.hora);prep[x.patente].clientes.push(x.cliente);prep[x.patente].ids.push(x.id);
-      if(x.preparado)prep[x.patente].preparado=true;
+      // creadaAt del grupo = el agendamiento mas reciente (el que deja menos tiempo de preparacion)
+      if(x.creadaAt&&x.creadaAt>prep[x.patente].creadaAt)prep[x.patente].creadaAt=x.creadaAt;
+      if(x.preparado){prep[x.patente].preparado=true;prep[x.patente].preparadoTs=x.preparadoTs||0;prep[x.patente].preparadoPor=x.preparadoPor||'';}
     });
     const c=(f)=>citas.filter(f).length;
     res.json({fecha,generado:new Date().toISOString(),citas,

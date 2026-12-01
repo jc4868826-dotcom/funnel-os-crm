@@ -63,6 +63,9 @@ td.cli{font-weight:600}
 .st.cerrada{color:#86EFAC} .st.cerrada .dot{background:var(--ok);box-shadow:0 0 16px var(--ok)}
 .st.reagendada{color:#FCD34D} .st.reagendada .dot{background:var(--warn)}
 .st.falla{color:#FCA5A5} .st.falla .dot{background:var(--bad)}
+.sub{display:block;font-size:10.5px;font-weight:600;color:var(--tm);margin-top:3px;letter-spacing:.02em}
+.sub.w{color:var(--warn)}
+.sub.g{color:#7BEFA5}
 .prepTag{display:inline-flex;align-items:center;gap:6px;font-size:clamp(10px,1vw,15px);font-weight:800;letter-spacing:.05em}
 .prepTag.si{color:#7BEFA5} .prepTag.no{color:#FCD34D} .prepTag.na{color:var(--tm);font-weight:600}
 .prep{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;padding:16px 4px}
@@ -188,6 +191,25 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:14px;fl
   }
 
   function minutos(h){return (+String(h).slice(0,2))*60 + (+String(h).slice(3));}
+  function fmtDT(s){
+    if(!s)return '';var d=new Date(s);if(isNaN(d.getTime()))return '';
+    return d.toLocaleDateString('es-CL',{day:'2-digit',month:'2-digit'})+' '
+      +d.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});
+  }
+  // Minutos entre el momento en que se agendo y la hora de la visita: si son pocos,
+  // el preparador no alcanza a dejar el auto listo.
+  function anticipacion(x){
+    if(!x.creadaAt||!DATA.fecha||!x.hora)return null;
+    var cita=new Date(DATA.fecha+'T'+x.hora+':00'), cre=new Date(x.creadaAt);
+    if(isNaN(cita.getTime())||isNaN(cre.getTime()))return null;
+    return Math.round((cita.getTime()-cre.getTime())/60000);
+  }
+  function textoAnticip(m){
+    if(m==null)return '';
+    if(m<60)return '⚡ Aviso '+m+' min';
+    if(m<120)return '⚡ Aviso '+(Math.round(m/6)/10)+' h';
+    return '';
+  }
 
   function pintar(){
     var rows=DATA.citas||[], r=DATA.resumen||{};
@@ -207,6 +229,14 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:14px;fl
           +'<div class="v">'+esc(p.vehiculo||'')+'</div>'
           +'<div class="h">'+(p.preparado?'✓ LISTO':'⏳ Preparar antes de '+esc(p.horas[0]))
             +(p.horas.length>1?' · '+p.horas.length+' visitas':'')+'</div>'
+          +(p.preparado
+             ? '<div class="c" style="color:#7BEFA5">Listo '+fmtDT(p.preparadoTs?new Date(p.preparadoTs).toISOString():'')
+               +(p.preparadoPor?' · '+esc(p.preparadoPor):'')+'</div>'
+             : (function(){
+                 var m=textoAnticip(anticipacion({creadaAt:p.creadaAt,hora:p.horas[0]}));
+                 return m?'<div class="c" style="color:#FCD34D;font-weight:700">'+m+' — agendada recién</div>':'';
+               })())
+          +(p.creadaAt?'<div class="c">Agendada '+fmtDT(p.creadaAt)+'</div>':'')
           +'<div class="c">'+esc(p.clientes.join(' · '))+(clic?' — toca para marcar':'')+'</div></div>';
       }).join('');
       if(CRM&&ME)Array.prototype.forEach.call($('prepWrap').querySelectorAll('.card'),function(el){
@@ -234,14 +264,22 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:14px;fl
       var cls=FIN[x.estado]?'fin':'';
       if(tarde>=20)cls='vlate'; else if(tarde>=1)cls='late'; else if(i===nextIdx)cls='next';
       if(CRM&&(puedeEstado(x)||puedePreparar(x)))cls+=' clic';
-      var prep=x.tipo!=='venta'||!x.patente
-        ? '<span class="prepTag na">—</span>'
-        : (x.preparado?'<span class="prepTag si">✓ Listo</span>':'<span class="prepTag no">⏳ Pendiente</span>');
+      var av=textoAnticip(anticipacion(x));
+      var prep;
+      if(x.tipo!=='venta'||!x.patente){prep='<span class="prepTag na">—</span>';}
+      else if(x.preparado){
+        prep='<span class="prepTag si">✓ Listo</span><span class="sub g">'
+          +fmtDT(x.preparadoTs?new Date(x.preparadoTs).toISOString():'')
+          +(x.preparadoPor?' · '+esc(x.preparadoPor):'')+'</span>';
+      }else{
+        prep='<span class="prepTag no">⏳ Pendiente</span>'+(av?'<span class="sub w">'+av+'</span>':'');
+      }
       return '<tr class="'+cls+'" data-i="'+i+'">'
         +'<td class="hora">'+esc(x.hora)
           +(tarde>=1?'<span class="atraso'+(tarde>=20?' r':'')+'">Atrasada '+tarde+' min</span>':'')+'</td>'
         +'<td><span class="flag '+(x.tipo==='venta'?'f-venta':'f-compra')+'">'+esc(x.tipo)+'</span></td>'
-        +'<td class="cli">'+esc(x.cliente)+'</td>'
+        +'<td class="cli">'+esc(x.cliente)
+          +(x.creadaAt?'<span class="sub">Agendada '+fmtDT(x.creadaAt)+(x.agendoPor?' · '+esc(x.agendoPor):'')+'</span>':'')+'</td>'
         +'<td>'+esc(x.vehiculo)+'</td>'
         +'<td class="pat">'+esc(x.patente||'—')+'</td>'
         +'<td>'+prep+'</td>'
