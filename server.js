@@ -1819,6 +1819,50 @@ const RMG_PARTS_KEYWORDS_RE = /vistony|\bopex\b|caja(s)?\s*reductora|rodamient|g
 const ADS_COMPRA_RMG = {
   '120252582336930682': 'Carrusel Compra Navidad \u2014 Gift Card $100.000'
 };
+const MARCAS_RMG = ['toyota','hyundai','kia','chevrolet','nissan','mazda','suzuki','peugeot','citroen','renault','ford','volkswagen','vw','mitsubishi','subaru','honda','jeep','dodge','ram','fiat','mg','chery','great wall','haval','jac','maxus','ssangyong','changan','baic','dfsk','isuzu','mercedes','bmw','audi','volvo','opel','seat','skoda','land rover','mini','tesla','byd'];
+
+// dic-2026: Cata pregunta marca/modelo, anio, km y patente, pero nada guardaba esas
+// respuestas. Sin esto la columna "Vehiculo a vender" quedaba con el nombre de la campana,
+// igual para todos los leads del carrusel. Solo rellena campos VACIOS: nunca pisa lo que
+// haya escrito una persona en la ficha.
+function extraerDatosVehiculo(chatHistory){
+  const txt = (chatHistory||[]).filter(m=>m.role==='user').map(m=>String(m.content||'')).join(' \n ');
+  if(!txt) return {};
+  const out = {};
+  const anio = txt.match(/\b(19[89]\d|20[0-3]\d)\b/);
+  if(anio) out.year = anio[1];
+  const km = txt.match(/\b(\d{1,3}(?:[.,]\d{3})+|\d{4,7})\s*(?:km|kms|kil[oó]metros)\b/i);
+  if(km) out.km = km[1].replace(/[.,]/g,'');
+  // patente chilena: 4 letras + 2 digitos (BBBB11), o el formato antiguo 2 letras + 4 digitos.
+  // Hay que descartar falsos positivos: "Santa Fe 2015" y "hecha en 2011" calzan con el
+  // patron antiguo, y palabras comunes de 4 letras seguidas de un numero calzan con el nuevo.
+  const NO_PATENTE = ['auto','anos','tipo','hola','bien','para','pero','como','esta','este','todo','solo','mira','vale','creo','dije','sale','vendo','kilo'];
+  const cand = txt.match(/\b([A-Za-z]{4}[\s-]?\d{2}|[A-Za-z]{2}[\s-]?\d{4})\b/g) || [];
+  for(const c of cand){
+    const limpio = c.replace(/[\s-]/g,'').toUpperCase();
+    const letras = limpio.replace(/\d/g,'');
+    const digitos = limpio.replace(/\D/g,'');
+    if(digitos.length === 4 && /^(19|20)\d\d$/.test(digitos)) continue; // es un anio, no una patente
+    if(NO_PATENTE.indexOf(letras.toLowerCase()) !== -1) continue;
+    out.plate = limpio;
+    break;
+  }
+  const low = txt.toLowerCase();
+  for(const m of MARCAS_RMG){
+    const i = low.indexOf(m);
+    if(i !== -1){
+      out.make = m === 'vw' ? 'Volkswagen' : m.replace(/\b\w/g, c=>c.toUpperCase());
+      const resto = txt.slice(i + m.length).match(/^[\s]*([A-Za-z0-9ÁÉÍÓÚáéíóúÑñ.\-]{2,20})/);
+      if(resto && !/^(19|20)\d\d$/.test(resto[1])){
+        const mod = resto[1].trim();
+        out.model = mod.charAt(0).toUpperCase() + mod.slice(1);
+      }
+      break;
+    }
+  }
+  return out;
+}
+
 function adCompraRmg(tr){
   if(!tr) return null;
   const ids=[tr.ad_id,tr.source_id].filter(Boolean).map(String);
@@ -2791,7 +2835,9 @@ app.post('/webhook',async(req,res)=>{
                  portalNote = `Lead desde Meta Ads. Promo Mundialera. INSTRUCCIÓN IA: Ofrece los 3 modelos de la promo (3008, Silverado, Landtrek). Mensaje del cliente: "${body.slice(0, 100)}"`;
              }
         } else {
-             detectedInterest = campanaCompraAd || titularAd || 'Anuncio Meta Ads';
+             // El nombre de la campana NO va en interest: esa columna muestra el vehiculo.
+             // La campana queda registrada en portalNote y en adTracing.
+             detectedInterest = campanaCompraAd ? 'Vehiculo a tasar' : (titularAd || 'Anuncio Meta Ads');
              portalNote = campanaCompraAd
                ? `Lead desde el anuncio de COMPRA de autos (ID: ${adId}) — ${campanaCompraAd}. Cata debe tomar marca/modelo, año, kilometraje y patente, y luego derivar a la compradora. Mensaje inicial: "${body.slice(0, 100)}"`
                : `Lead Meta Ads (ID: ${adId}) — Lámina clicada: [${detectedInterest}]. Mensaje inicial: "${body.slice(0, 100)}"`;
@@ -2880,7 +2926,7 @@ app.post('/webhook',async(req,res)=>{
         const _HEADLINES_COMPRA = ['compramos tu auto','vende tu auto','te compramos tu auto','vende tu auto hoy'];
         const _campCompra = adCompraRmg(adTracing);
         newSource = (_campCompra || (adTracing && adTracing.headline && _HEADLINES_COMPRA.some(h => adTracing.headline.toLowerCase().includes(h)))) ? 'Compra Directa' : 'Meta Ads';
-        newInterest = _campCompra || ((adTracing && adTracing.headline) ? adTracing.headline : 'Anuncio Meta Ads');
+        newInterest = _campCompra ? 'Vehiculo a tasar' : ((adTracing && adTracing.headline) ? adTracing.headline : 'Anuncio Meta Ads');
         if (newInterest.includes('3008') || newInterest.includes('Peugeot')) newInterest = 'Peugeot 3008 Hybrid (con TV de regalo 📺)';
         else if (newInterest.includes('Silverado') || newInterest.includes('Trailboss')) newInterest = 'Silverado Trailboss (Transferencia Gratis 📄)';
         else if (newInterest.includes('Landtrek')) newInterest = 'Landtrek Diésel (Precio Congelado ❄️)';
@@ -2972,6 +3018,27 @@ app.post('/webhook',async(req,res)=>{
             } catch(_) {}
           }
           ldF[tenant][idxF].lastInteraction=new Date().toISOString();ldF[tenant][idxF].alertLevel=calcAlert(ldF[tenant][idxF]);
+          // dic-2026: si es lead de compra, rescatar los datos del vehiculo que el cliente
+          // le dio a Cata y dejarlos en la ficha. Solo campos vacios.
+          try {
+            const _lc = ldF[tenant][idxF];
+            if (esLeadCompra(_lc)) {
+              const _d = extraerDatosVehiculo(_lc.chatHistory);
+              if (Object.keys(_d).length) {
+                _lc.tradeIn = _lc.tradeIn || { status: 'Pendiente' };
+                ['make','model','year','km','plate'].forEach(k=>{
+                  if(_d[k] && !_lc.tradeIn[k]) _lc.tradeIn[k] = _d[k];
+                });
+                const _ti = _lc.tradeIn;
+                const _resumen = [ [_ti.make,_ti.model].filter(Boolean).join(' '), _ti.year,
+                                   _ti.km ? _ti.km + ' km' : '', _ti.plate ? 'Patente ' + _ti.plate : '' ]
+                                 .filter(Boolean).join(' \u00b7 ');
+                if (_resumen && (!_lc.interest || _lc.interest === 'Vehiculo a tasar' || _lc.interest === 'Veh\u00edculo a tasar')) {
+                  _lc.interest = _resumen;
+                }
+              }
+            }
+          } catch(eEx) { console.error('[extraerDatosVehiculo]', eEx.message); }
           // RACE-FIX dic-2026: ldF se leyo antes de marcela(), OpenAI y sendWA — segundos atras.
           // Escribirlo entero pisaria los cambios de cualquier otra conversacion atendida en paralelo.
           // Se relee el archivo y se vuelca unicamente el lead de esta conversacion.

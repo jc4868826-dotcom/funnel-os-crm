@@ -4710,7 +4710,17 @@ async function renderComprasFull() {
         const cfc = document.getElementById('comprasFiltCount');
         if(cfc) cfc.textContent = (busq||estFilt) ? leadsVis.length+' resultado'+(leadsVis.length!==1?'s':'') : leadsVis.length+' prospectos';
         const gc = 'grid-template-columns:10px 1.5fr 1fr 1.5fr 1fr 1fr 0.8fr 0.8fr auto';
-        let lh = `<div class="tr2 hd" style="${gc}"><div></div><div>Cliente</div><div>Teléfono</div><div>Vehículo a vender</div><div>Estado Compra</div><div>Ingreso</div><div>Últ. Acción</div><div></div></div>`;
+        function vehiculoDeLead(l){
+  var ti = l.tradeIn || {};
+  var partes = [ [ti.make, ti.model].filter(Boolean).join(' '), ti.year,
+                 ti.km ? ti.km + ' km' : '', ti.plate ? 'Patente ' + ti.plate : '' ].filter(Boolean);
+  if(partes.length) return partes.join(' \u00b7 ');
+  var it = l.interest || '';
+  // el nombre de una campana no es un vehiculo: no sirve en esta columna
+  if(!it || /carrusel|gift card|anuncio meta ads|veh[ií]culo a tasar/i.test(it)) return 'Veh\u00edculo a tasar';
+  return it;
+}
+let lh = `<div class="tr2 hd" style="${gc}"><div></div><div>Cliente</div><div>Teléfono</div><div>Vehículo a vender</div><div>Estado Compra</div><div>Ingreso</div><div>Últ. Acción</div><div></div></div>`;
         let lr = leadsVis.length ? leadsVis.map(l => {
             const unreadDot = l.unread ? '<div class="ud" style="width:12px;height:12px;background:#ef4444;box-shadow:0 0 8px rgba(239,68,68,0.8);animation:pl 1.2s infinite;margin:auto"></div>' : '<div></div>';
             const nameStyle = l.unread ? 'color:var(--tx);font-weight:800;font-size:13px' : 'color:var(--ts);font-weight:600';
@@ -4719,7 +4729,7 @@ async function renderComprasFull() {
                 ${unreadDot}
                 <div><strong style="${nameStyle};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(l.name)}</strong></div>
                 <div style="font-size:11.5px;color:var(--tm)">${esc(l.phone||'')}</div>
-                <div style="font-size:11.5px;color:var(--tm);font-weight:600">${esc(l.interest||'Vehículo a tasar')}</div>
+                <div style="font-size:11.5px;color:var(--tm);font-weight:600">${esc(vehiculoDeLead(l))}</div>
                 <div><span class="sb3 y">${esc(_comprasStageGlobal(l.status))}</span></div>
                 <div style="font-size:11px;color:var(--tm)">${fDT(l.createdAt||l.lastInteraction)}</div>
                 <div style="font-size:11px;color:var(--tm);font-weight:${l.unread?'700':'400'}">${fMin(mAgo(l.lastInteraction))}</div>
