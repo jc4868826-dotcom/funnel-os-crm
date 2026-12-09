@@ -2322,6 +2322,22 @@ app.post('/webhook',async(req,res)=>{
       media_type:referral.media_type||null,
     }:null;
 
+    // dic-2026: diagnostico de entradas desde anuncio CTX.
+    // Si el referral llega, se registra entero. Si no llega pero el mensaje tiene la
+    // forma del saludo de bienvenida de Meta, se vuelca el payload crudo para saber
+    // si WhatsApp no lo manda o si se esta perdiendo antes de este punto.
+    if (referral) {
+      console.log('[WH-REF-OK]', from, JSON.stringify(referral).slice(0, 400));
+    } else {
+      const _tx = (msg.text && msg.text.body ? msg.text.body : '')
+        .toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      if (_tx.indexOf('quiero mas informacion') !== -1 || _tx.indexOf('me interesa') !== -1) {
+        console.warn('[WH-REF-MISS]', from, 'mensaje tipo anuncio sin referral. payload:',
+          JSON.stringify(msg).slice(0, 800));
+      }
+    }
+
     // --- PDF ENTREGA/RECEPCIÓN HANDLER ---
     if (msg.type === 'document') {
       try {
@@ -2795,7 +2811,7 @@ app.post('/webhook',async(req,res)=>{
       if (hasReferral || metaMatchText) {
         detectedSource = 'Meta Ads';
         const titularAd = hasReferral ? (adTracing.headline || '') : '';
-        const adId = hasReferral ? (adTracing.source_id || '') : '';
+        const adId = hasReferral ? (adTracing.ad_id || adTracing.source_id || '') : '';
 
         const HEADLINES_COMPRA = ['compramos tu auto','vende tu auto','te compramos tu auto','vende tu auto hoy'];
         const esRmgPartsAd = RMG_PARTS_KEYWORDS_RE.test(titularAd) || (typeof body === 'string' && RMG_PARTS_KEYWORDS_RE.test(body));
