@@ -1808,6 +1808,17 @@ const CANALES_DEFAULT=['WhatsApp','Chileautos','Yapo','MercadoLibre','Meta Ads',
 // Cuenta publicitaria RMG Parts (lubricantes industriales Vistony) — sin ID de cuenta en el payload de WhatsApp,
 // se detecta por palabras del anuncio/mensaje. Ampliar esta lista si cambian los anuncios.
 const RMG_PARTS_KEYWORDS_RE = /vistony|\bopex\b|caja(s)?\s*reductora|rodamient|gr[uú]a(s)?|dossier\s*t[ée]cnico|parada\s*de\s*m[aá]quina|rmg\s*parts|lubricante\s*industrial/i;
+// dic-2026: anuncios de compra de autos en Meta, por ad_id. El titular ya no es el unico
+// criterio de enrutamiento: si el lead viene de uno de estos anuncios es Compra Directa si o si.
+const ADS_COMPRA_RMG = {
+  '120252582336930682': 'Carrusel Compra Navidad \u2014 Gift Card $100.000'
+};
+function adCompraRmg(tr){
+  if(!tr) return null;
+  const ids=[tr.ad_id,tr.source_id].filter(Boolean).map(String);
+  for(const id of ids){ if(ADS_COMPRA_RMG[id]) return ADS_COMPRA_RMG[id]; }
+  return null;
+}
 app.get('/api/config/canales',auth(),async(req,res)=>{const cfg=await tRead(F.config,req.tenant,{});res.json(cfg.canales||CANALES_DEFAULT);});
 app.put('/api/config/canales',auth('admin'),async(req,res)=>{const{canales}=req.body||{};if(!Array.isArray(canales)||!canales.length)return res.status(400).json({error:'canales debe ser un array no vacío'});const cfg={...await tRead(F.config,req.tenant,{}),canales};await tWrite(F.config,req.tenant,cfg);res.json(canales);});
 app.get('/api/bot',auth('admin'),async(req,res)=>res.json(await tRead(F.bot,req.tenant,{})));
@@ -2738,9 +2749,10 @@ app.post('/webhook',async(req,res)=>{
 
         const HEADLINES_COMPRA = ['compramos tu auto','vende tu auto','te compramos tu auto','vende tu auto hoy'];
         const esRmgPartsAd = RMG_PARTS_KEYWORDS_RE.test(titularAd) || (typeof body === 'string' && RMG_PARTS_KEYWORDS_RE.test(body));
+        const campanaCompraAd = adCompraRmg(adTracing);
         if (esRmgPartsAd) {
             detectedSource = 'RMG Parts';
-        } else if (HEADLINES_COMPRA.some(h => titularAd.toLowerCase().includes(h))) {
+        } else if (campanaCompraAd || HEADLINES_COMPRA.some(h => titularAd.toLowerCase().includes(h))) {
             // nov-2026: se quita el match por palabras sueltas en el body ("tasar", "retoma",
             // "vender mi auto", etc.) — misrouteaba leads de venta normal que mencionaban esas
             // palabras sin venir de un anuncio de compra. Ahora depende solo del anuncio de Meta.
@@ -2773,8 +2785,10 @@ app.post('/webhook',async(req,res)=>{
                  portalNote = `Lead desde Meta Ads. Promo Mundialera. INSTRUCCIÓN IA: Ofrece los 3 modelos de la promo (3008, Silverado, Landtrek). Mensaje del cliente: "${body.slice(0, 100)}"`;
              }
         } else {
-             detectedInterest = titularAd || 'Anuncio Meta Ads';
-             portalNote = `Lead Meta Ads (ID: ${adId}) — Lámina clicada: [${detectedInterest}]. Mensaje inicial: "${body.slice(0, 100)}"`;
+             detectedInterest = campanaCompraAd || titularAd || 'Anuncio Meta Ads';
+             portalNote = campanaCompraAd
+               ? `Lead desde el anuncio de COMPRA de autos (ID: ${adId}) — ${campanaCompraAd}. Cata debe tomar marca/modelo, año, kilometraje y patente, y luego derivar a la compradora. Mensaje inicial: "${body.slice(0, 100)}"`
+               : `Lead Meta Ads (ID: ${adId}) — Lámina clicada: [${detectedInterest}]. Mensaje inicial: "${body.slice(0, 100)}"`;
         }
         } // fin else (no es RMG Parts)
       } else if (yapoMatch) {
@@ -2858,8 +2872,9 @@ app.post('/webhook',async(req,res)=>{
         newInterest = (adTracing && adTracing.headline) ? adTracing.headline : 'Consulta RMG Parts';
     } else if (mt_meta) {
         const _HEADLINES_COMPRA = ['compramos tu auto','vende tu auto','te compramos tu auto','vende tu auto hoy'];
-        newSource = (adTracing && adTracing.headline && _HEADLINES_COMPRA.some(h => adTracing.headline.toLowerCase().includes(h))) ? 'Compra Directa' : 'Meta Ads';
-        newInterest = (adTracing && adTracing.headline) ? adTracing.headline : 'Anuncio Meta Ads';
+        const _campCompra = adCompraRmg(adTracing);
+        newSource = (_campCompra || (adTracing && adTracing.headline && _HEADLINES_COMPRA.some(h => adTracing.headline.toLowerCase().includes(h)))) ? 'Compra Directa' : 'Meta Ads';
+        newInterest = _campCompra || ((adTracing && adTracing.headline) ? adTracing.headline : 'Anuncio Meta Ads');
         if (newInterest.includes('3008') || newInterest.includes('Peugeot')) newInterest = 'Peugeot 3008 Hybrid (con TV de regalo 📺)';
         else if (newInterest.includes('Silverado') || newInterest.includes('Trailboss')) newInterest = 'Silverado Trailboss (Transferencia Gratis 📄)';
         else if (newInterest.includes('Landtrek')) newInterest = 'Landtrek Diésel (Precio Congelado ❄️)';
@@ -2926,12 +2941,30 @@ app.post('/webhook',async(req,res)=>{
           const lastUserMsg = fullHistory.filter(m=>m.role==='user').slice(-1)[0]?.content || body;
           const p=await marcela(tenant,fullHistory.slice(0,-1),lastUserMsg,ldF[tenant][idxF].notes,assignedNameWH,ldF[tenant][idxF].source,ldF[tenant][idxF].isCompraRmg,assignedPhoneWH);
           applySignal(ldF[tenant][idxF],p);
+          // dic-2026: handoff a la compradora. Cata cierra la toma de datos con la marca [[PILAR]];
+          // se limpia del texto que ve el cliente y el bot queda silenciado para ese lead.
+          let _handoffPilar = false;
+          if (p && typeof p.reply === 'string' && p.reply.indexOf('[[PILAR]]') !== -1) {
+            _handoffPilar = true;
+            p.reply = p.reply.split('[[PILAR]]').join('').replace(/\n{3,}/g, '\n\n').trim();
+          }
           if(p.schedule_detected&&p.schedule_text){ldF[tenant][idxF].notes=(ldF[tenant][idxF].notes||[]);ldF[tenant][idxF].notes.push({content:'🚨 CITA AGENDADA POR IA: '+p.schedule_text,author:'Sistema',ts:Date.now()});ldF[tenant][idxF].intentSignal='BLUE';ldF[tenant][idxF].nextAction={text:'📞 Llamar al cliente: '+p.schedule_text,date:new Date(Date.now()+60000).toISOString(),createdAt:new Date().toISOString(),delegateToIA:false,iaCompleted:false};}
           let _isEnd=false;
           if(!p.reply||p.reply.trim()===''){ldF[tenant][idxF].notes=(ldF[tenant][idxF].notes||[]);ldF[tenant][idxF].notes.push({content:'🤫 IA detectó fin de conversación.',author:'Sistema',ts:Date.now()});_isEnd=true;}
           else{ldF[tenant][idxF].chatHistory.push({role:'bot',content:p.reply,ts:Date.now()});if(p.reply.indexOf('rmgautos.cl')!==-1&&!(ldF[tenant][idxF].nextAction&&!ldF[tenant][idxF].nextAction.iaCompleted)){ldF[tenant][idxF].nextAction={text:'¿Pudiste ver la ficha en el enlace? Fíjate en los detalles del equipamiento 👀 ¿Qué te pareció?',date:new Date(Date.now()+3*60000).toISOString(),createdAt:new Date().toISOString(),delegateToIA:true,iaCompleted:false};}}
           if(esKeywordCalif(body)&&!ldF[tenant][idxF].keywordAlertSent){ldF[tenant][idxF].keywordAlertSent=true;ldF[tenant][idxF].intentSignal='BLUE';ldF[tenant][idxF].notes=(ldF[tenant][idxF].notes||[]);try{const hSW=ldF[tenant][idxF].chatHistory.slice(-10).map(m=>(m.role==='user'?'Cliente':'Asesor')+': '+m.content).join('\n');const rCW=await openai.chat.completions.create({model:'gpt-4o-mini',temperature:0.4,max_tokens:200,messages:[{role:'system',content:'Briefing 3 líneas: (1) nombre y auto. (2) lo que dijo. (3) acción para el vendedor.'},{role:'user',content:'NOMBRE: '+ldF[tenant][idxF].name+'\nHISTORIAL:\n'+hSW}]});const rIAWH=(rCW.choices?.[0]?.message?.content||'').trim()||'Interés detectado.';ldF[tenant][idxF].ai_summary=rIAWH;alertStaff(tenant,assignedUserWH,'✅ Lead Asignado','✅ Lead: '+ldF[tenant][idxF].name+'. Resumen: '+rIAWH+' — Entra al CRM.');}catch(eW){ldF[tenant][idxF].notes.push({content:'🧠 IA falló: '+eW.message,author:'Sistema',ts:Date.now()});alertStaff(tenant,assignedUserWH,'✅ Lead Asignado','✅ Lead: '+ldF[tenant][idxF].name+'. Revisa bitácora.');}}
           if(!_isEnd) await sendWA(from,p.reply);
+          if (_handoffPilar) {
+            ldF[tenant][idxF].botActive = false;
+            ldF[tenant][idxF].unread = true;
+            ldF[tenant][idxF].intentSignal = 'BLUE';
+            ldF[tenant][idxF].notes = (ldF[tenant][idxF].notes || []);
+            ldF[tenant][idxF].notes.push({content:'\ud83e\udd1d Cata tomo los datos del vehiculo. Bot silenciado: el lead espera a la compradora.',author:'Sistema',ts:Date.now()});
+            try {
+              const _cmp = await getComprasAssignee(tenant);
+              alertStaff(tenant,_cmp,'\ud83d\udecd Lead listo para tasar','\ud83d\udecd '+ldF[tenant][idxF].name+' entrego los datos de su auto. Contactalo ahora.');
+            } catch(_) {}
+          }
           ldF[tenant][idxF].lastInteraction=new Date().toISOString();ldF[tenant][idxF].alertLevel=calcAlert(ldF[tenant][idxF]);
           await write(F.leads,ldF);
           try{await notifyTenantPush(tenant,ldF[tenant]||[]);}catch(_){}
