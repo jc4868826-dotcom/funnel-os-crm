@@ -1692,9 +1692,15 @@ app.post('/api/leads/:id/resumen',auth('admin','vendedor','supervisor','tasador'
                 {role:'user',content:'NOMBRE: '+lead.name+'\nHISTORIAL:\n'+histSnip+(notasSnip?'\nNOTAS DEL VENDEDOR:\n'+notasSnip:'')}]});
     const resumen=(r.choices?.[0]?.message?.content||'').trim();
     if(!resumen)return res.status(500).json({error:'Sin respuesta de OpenAI'});
+    // RACE-FIX dic-2026: entre el tRead de arriba y este punto pasaron varios segundos
+    // (la llamada a OpenAI). Escribir el arreglo leido antes revertiria cualquier cambio
+    // que otro lead haya guardado mientras tanto. Se relee y se toca solo este lead.
     lead.ai_summary=resumen;
-    await tWrite(F.leads,req.tenant,leads);
-    res.json({ok:true,ai_summary:resumen,lead});
+    const _fresh=await tRead(F.leads,req.tenant);
+    const _fi=_fresh.findIndex(x=>x.id==req.params.id);
+    if(_fi!==-1){_fresh[_fi].ai_summary=resumen;await tWrite(F.leads,req.tenant,_fresh);}
+    else {await tWrite(F.leads,req.tenant,leads);}
+    res.json({ok:true,ai_summary:resumen,lead:_fi!==-1?_fresh[_fi]:lead});
   }catch(e){
     console.error('[resumen-error]',e.message);
     res.status(500).json({error:e.message});
@@ -2966,8 +2972,18 @@ app.post('/webhook',async(req,res)=>{
             } catch(_) {}
           }
           ldF[tenant][idxF].lastInteraction=new Date().toISOString();ldF[tenant][idxF].alertLevel=calcAlert(ldF[tenant][idxF]);
-          await write(F.leads,ldF);
-          try{await notifyTenantPush(tenant,ldF[tenant]||[]);}catch(_){}
+          // RACE-FIX dic-2026: ldF se leyo antes de marcela(), OpenAI y sendWA — segundos atras.
+          // Escribirlo entero pisaria los cambios de cualquier otra conversacion atendida en paralelo.
+          // Se relee el archivo y se vuelca unicamente el lead de esta conversacion.
+          {
+            const _fr=await read(F.leads);
+            if(!_fr[tenant]) _fr[tenant]=[];
+            const _leadAct=ldF[tenant][idxF];
+            const _k=_fr[tenant].findIndex(l=>l.id===_leadAct.id);
+            if(_k!==-1) _fr[tenant][_k]=_leadAct; else _fr[tenant].unshift(_leadAct);
+            await write(F.leads,_fr);
+            try{await notifyTenantPush(tenant,_fr[tenant]||[]);}catch(_){}
+          }
         }catch(eDeb){console.error('[DEBOUNCE-ERR]',eDeb.message);}
       },5000);
       botDebounce.set(from,acc);
