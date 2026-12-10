@@ -2830,18 +2830,13 @@ app.post('/webhook',async(req,res)=>{
             portalNote = `Lead desde Meta Ads — cuenta publicitaria RMG Parts (lubricantes industriales / Vistony). Anuncio: "${detectedInterest}". Mensaje inicial: "${body.slice(0, 100)}"`;
         } else {
 
-        let isMundialera = false;
+        // dic-2026: la Promo Mundialera termino. Este bloque se disparaba con cualquier
+        // titular que contuviera "Peugeot", "TV" o "Transf", reescribia el interes a
+        // "Peugeot 3008 Hybrid" y le ordenaba a Cata hablar de ese auto, aunque la lamina
+        // clicada fuera otra. Ahora solo actua si el titular nombra la promo explicitamente;
+        // en cualquier otro caso manda el titular real de la lamina (referral.headline).
+        let isMundialera = /mundialera/i.test(titularAd);
         let autoClicado = '';
-        
-        if (titularAd.includes('3008') || titularAd.includes('Peugeot')) {
-            autoClicado = 'Peugeot 3008 Hybrid (con TV de regalo 📺)'; isMundialera = true;
-        } else if (titularAd.includes('Silverado') || titularAd.includes('Trailboss')) {
-            autoClicado = 'Silverado Trailboss (Transferencia Gratis 📄)'; isMundialera = true;
-        } else if (titularAd.includes('Landtrek')) {
-            autoClicado = 'Landtrek Diésel (Precio Congelado ❄️)'; isMundialera = true;
-        } else if (titularAd.includes('Mundialera') || titularAd.includes('TV') || titularAd.includes('Transf') || body.match(/Mundialera/i)) {
-            isMundialera = true;
-        }
 
         if (isMundialera) {
              detectedInterest = titularAd || 'Promoción Mundialera';
@@ -2856,7 +2851,9 @@ app.post('/webhook',async(req,res)=>{
              detectedInterest = campanaCompraAd ? 'Vehiculo a tasar' : (titularAd || 'Anuncio Meta Ads');
              portalNote = campanaCompraAd
                ? `Lead desde el anuncio de COMPRA de autos (ID: ${adId}) — ${campanaCompraAd}. Cata debe tomar marca/modelo, año, kilometraje y patente, y luego derivar a la compradora. Mensaje inicial: "${body.slice(0, 100)}"`
-               : `Lead Meta Ads (ID: ${adId}) — Lámina clicada: [${detectedInterest}]. Mensaje inicial: "${body.slice(0, 100)}"`;
+               : (titularAd
+                   ? `Lead desde Meta Ads (ID: ${adId}). Lámina clicada: "${titularAd}". INSTRUCCIÓN CRÍTICA IA: NO preguntes qué auto busca, ya lo sabes por la lámina. Habla de ESE vehículo, confirma disponibilidad y ofrece los beneficios de la campaña. Mensaje del cliente: "${body.slice(0, 100)}"`
+                   : `Lead Meta Ads (ID: ${adId}) — sin titular de lámina. Mensaje inicial: "${body.slice(0, 100)}"`);
         }
         } // fin else (no es RMG Parts)
       } else if (yapoMatch) {
@@ -2943,9 +2940,8 @@ app.post('/webhook',async(req,res)=>{
         const _campCompra = adCompraRmg(adTracing);
         newSource = (_campCompra || (adTracing && adTracing.headline && _HEADLINES_COMPRA.some(h => adTracing.headline.toLowerCase().includes(h)))) ? 'Compra Directa' : 'Meta Ads';
         newInterest = _campCompra ? 'Vehiculo a tasar' : ((adTracing && adTracing.headline) ? adTracing.headline : 'Anuncio Meta Ads');
-        if (newInterest.includes('3008') || newInterest.includes('Peugeot')) newInterest = 'Peugeot 3008 Hybrid (con TV de regalo 📺)';
-        else if (newInterest.includes('Silverado') || newInterest.includes('Trailboss')) newInterest = 'Silverado Trailboss (Transferencia Gratis 📄)';
-        else if (newInterest.includes('Landtrek')) newInterest = 'Landtrek Diésel (Precio Congelado ❄️)';
+        // dic-2026: se quita la reescritura por marca de la Promo Mundialera, que pisaba
+        // el titular real de la lamina en los reingresos. newInterest ya trae adTracing.headline.
     } else if (mt_yapo) {
         newSource = 'Yapo';
         newInterest = (mt_yapo[1] || mt_yapo[2] || 'Anuncio en Yapo').trim();
