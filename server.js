@@ -2959,6 +2959,11 @@ app.post('/webhook',async(req,res)=>{
             ld[tenant][idx].isRmgParts = true;
             const _rpPick = await rrNext(tenant);
             if (_rpPick) ld[tenant][idx].assignedTo = _rpPick.username;
+        } else if (newSource === 'Compra Directa') {
+            // dic-2026: faltaba esta rama. Un lead de venta que reingresaba por el anuncio
+            // de compra cambiaba de canal pero se quedaba con el vendedor que lo tenia.
+            const _cpPick = await getComprasAssignee(tenant);
+            if (_cpPick) ld[tenant][idx].assignedTo = _cpPick.username;
         }
         ld[tenant][idx].history = ld[tenant][idx].history || [];
         ld[tenant][idx].history.push({
