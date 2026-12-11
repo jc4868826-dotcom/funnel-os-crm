@@ -4292,7 +4292,11 @@ setInterval(async () => {
           }
 
           // [PUNTO 5]: Alerta Reasignación (30 min -> Al NUEVO vendedor)
-          if (l.status === 'Nuevo' && !l.reasignado30 && minsSinAtencion >= 30) {
+          // dic-2026: los leads de compra quedan fuera de la reasignacion. rrNext() solo
+          // devuelve rol 'vendedor', asi que reasignar un lead de compra se lo quitaba a la
+          // tasadora y lo mandaba al rotativo de ventas. Un lead de compra permanece siempre
+          // con quien lo tenga asignado; el SLA de reasignacion solo corre para ventas.
+          if (l.status === 'Nuevo' && !l.reasignado30 && minsSinAtencion >= 30 && !esLeadCompra(l)) {
               l.reasignado30 = true; changed = true;
               const nextObj = await rrNext(t, l.assignedTo);
               if (nextObj && nextObj.username !== l.assignedTo) {
