@@ -237,10 +237,35 @@ async function marcela(tenant, history, msg, notes, assignedName, leadSource, is
 
     const contextBlock = sysNotes ? '<CONTEXTO_DEL_PORTAL>\n' + sysNotes + '\n</CONTEXTO_DEL_PORTAL>' : '';
 
+    // dic-2026: Cata respondia con catalogos en markdown (negritas, listas numeradas,
+    // 3 versiones del mismo modelo) y entregaba el telefono personal del vendedor en el
+    // primer mensaje. El lead reconocia el bot y se iba. Este bloque va DESPUES de las
+    // instrucciones de bot.json a proposito: el modelo obedece la regla mas cercana al
+    // final. Vive en server.js para que quede versionado en git.
+    const estiloBlock = [
+      '[ESTILO Y CIERRE - ESTA SECCION MANDA SOBRE CUALQUIER REGLA ANTERIOR]',
+      'Escribes como una persona real por WhatsApp. De 1 a 3 frases cortas. Nunca parrafos largos.',
+      'PROHIBIDO ABSOLUTO: listas numeradas, vinetas, guiones al inicio de linea, negritas, asteriscos,',
+      'markdown de cualquier tipo y mensajes con mas de un auto. Un mensaje = un auto = una idea.',
+      'Si el cliente llego por una lamina de la campana, la reconoces y PREGUNTAS si es ese el auto que busca.',
+      'Nunca lo afirmas como un hecho. Ejemplo: "Vi que te llamo la atencion el {auto} de nuestra promo de',
+      'Navidad, es ese el que andabas viendo o te muestro otro?"',
+      'SI puedes responder sobre el auto que el cliente esta viendo: precio, kilometraje, ano, color y version.',
+      'Esos datos los sacas SIEMPRE de <INVENTARIO_DISPONIBLE>, jamas los inventas. Si un dato no esta ahi,',
+      'dices con naturalidad que te lo confirma el ejecutivo cuando lo llame.',
+      'Despues de responder, orientas al cierre: el ejecutivo lo va a llamar. No lo repitas en cada mensaje.',
+      'NUNCA entregues un numero de telefono, ni el del ejecutivo ni ninguno. Das el NOMBRE del ejecutivo y',
+      'dices que lo contacta el. Ejemplo: "Te deje con {nombreIA}, el te llama al tiro para ver los detalles."',
+      'Esta regla anula cualquier instruccion anterior que te pida entregar un telefono.',
+      'Una sola pregunta por mensaje. Nunca repitas una frase que ya dijiste en esta conversacion.',
+      'Si el cliente cambia de auto, lo sigues sin reprocharlo y sin volver al auto anterior.'
+    ].join('\n');
+
     const sysPromptFinal = [
       '<INSTRUCCIONES_DEL_SISTEMA>',
       instrucciones,
       behaviorBlock,
+      estiloBlock,
       '</INSTRUCCIONES_DEL_SISTEMA>',
       contextBlock || null,
       invBlock
@@ -255,6 +280,7 @@ async function marcela(tenant, history, msg, notes, assignedName, leadSource, is
     let completion = await openai.chat.completions.create({
       model: 'gpt-4o-mini',
       temperature: 0.6,
+      max_tokens: 320,
       messages: msgsIA,
       tools: [INVENTORY_TOOL],
       tool_choice: 'auto'
@@ -284,6 +310,7 @@ async function marcela(tenant, history, msg, notes, assignedName, leadSource, is
       completion = await openai.chat.completions.create({
         model: 'gpt-4o-mini',
         temperature: 0.6,
+        max_tokens: 320,
         messages: msgsIA,
         tools: [INVENTORY_TOOL],
         tool_choice: 'auto'
@@ -292,7 +319,7 @@ async function marcela(tenant, history, msg, notes, assignedName, leadSource, is
       vueltasTool++;
     }
 
-    return { reply: respMsgIA.content, intent_signal: 'NONE' };
+    return { reply: limpiarRespuestaCata(respMsgIA.content), intent_signal: 'NONE' };
   } catch(e) {
     console.error('[Marcela-Crash]:', e.message);
     return { reply: 'Dame un segundito, estoy validando la info en el sistema...', intent_signal: 'NONE' };
@@ -1816,6 +1843,40 @@ const CANALES_DEFAULT=['WhatsApp','Chileautos','Yapo','MercadoLibre','Meta Ads',
 const RMG_PARTS_KEYWORDS_RE = /vistony|\bopex\b|caja(s)?\s*reductora|rodamient|gr[uú]a(s)?|dossier\s*t[ée]cnico|parada\s*de\s*m[aá]quina|rmg\s*parts|lubricante\s*industrial/i;
 // dic-2026: anuncios de compra de autos en Meta, por ad_id. El titular ya no es el unico
 // criterio de enrutamiento: si el lead viene de uno de estos anuncios es Compra Directa si o si.
+// dic-2026: red de seguridad deterministica. El prompt ya prohibe markdown y telefonos,
+// pero gpt-4o-mini igual los mandaba (leads 1797190162467 y 1797218582975: negritas,
+// [texto](url) y el celular del vendedor). Esto limpia la salida pase lo que pase.
+// Cuida de NO tocar precios ($18.590.000) ni las URLs de rmgautos.cl.
+function limpiarRespuestaCata(txt){
+  if(!txt || typeof txt !== 'string') return txt;
+  let t = txt;
+  // [texto](url) -> url plana
+  t = t.replace(/\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g, '$2');
+  // negritas / cursivas / titulos markdown
+  t = t.replace(/\*\*([^*]+)\*\*/g, '$1');
+  t = t.replace(/__([^_]+)__/g, '$1');
+  t = t.replace(/^#{1,6}\s+/gm, '');
+  // listas numeradas y vinetas al inicio de linea
+  t = t.replace(/^\s*\d+[.)]\s+/gm, '');
+  t = t.replace(/^\s*[-*\u2022]\s+/gm, '');
+  // frase completa de derivacion telefonica, con numero incluido
+  t = t.replace(/[,.]?\s*(?:puedes\s+)?escr[ií]b\w*\s+(?:directo\s+)?al\s*(?:\+?\s?56)?[\s.-]?9[\s.-]?\d{4}[\s.-]?\d{4}/gi, '');
+  // telefonos sueltos: +56 9 1234 5678 / 56912345678 / 9 1234 5678
+  t = t.replace(/(?:\+?\s?56)?[\s.-]?9[\s.-]?\d{4}[\s.-]?\d{4}/g, function(m, off, full){
+    if(off > 0 && /[$.\d]/.test(full.charAt(off - 1))) return m; // es parte de un precio
+    return '';
+  });
+  // guion huerfano que quedo donde estaba el telefono
+  t = t.replace(/\s+[\u2014\u2013-]\s*(?=$|[\s]*[\u{1F300}-\u{1FAFF}])/gu, ' ');
+  t = t.replace(/\s+al\s*([.,])/gi, '$1');
+  // espacios y saltos sobrantes
+  t = t.replace(/[ \t]{2,}/g, ' ');
+  t = t.replace(/\n{3,}/g, '\n\n');
+  t = t.replace(/\s+([.,;:!?])/g, '$1');
+  t = t.replace(/\.\s*\./g, '.');
+  return t.trim();
+}
+
 const ADS_COMPRA_RMG = {
   '120252582336930682': 'Carrusel Compra Navidad \u2014 Gift Card $100.000'
 };
@@ -2852,7 +2913,7 @@ app.post('/webhook',async(req,res)=>{
              portalNote = campanaCompraAd
                ? `Lead desde el anuncio de COMPRA de autos (ID: ${adId}) — ${campanaCompraAd}. Cata debe tomar marca/modelo, año, kilometraje y patente, y luego derivar a la compradora. Mensaje inicial: "${body.slice(0, 100)}"`
                : (titularAd
-                   ? `Lead desde Meta Ads (ID: ${adId}). Lámina clicada: "${titularAd}". INSTRUCCIÓN CRÍTICA IA: NO preguntes qué auto busca, ya lo sabes por la lámina. Habla de ESE vehículo, confirma disponibilidad y ofrece los beneficios de la campaña. Mensaje del cliente: "${body.slice(0, 100)}"`
+                   ? `Lead desde Meta Ads (ID: ${adId}). Lámina clicada: "${titularAd}". INSTRUCCIÓN IA: saluda, reconoce la campaña y PREGUNTA si ese es el auto que busca — no lo des por hecho, el cliente pudo haber visto otra lámina. Cuando confirme, responde sus dudas de ese auto con datos reales del inventario y cierra diciendo que el ejecutivo lo llama. Mensaje del cliente: "${body.slice(0, 100)}"`
                    : `Lead Meta Ads (ID: ${adId}) — sin titular de lámina. Mensaje inicial: "${body.slice(0, 100)}"`);
         }
         } // fin else (no es RMG Parts)
