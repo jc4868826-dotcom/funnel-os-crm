@@ -255,7 +255,7 @@ async function marcela(tenant, history, msg, notes, assignedName, leadSource, is
       'dices con naturalidad que te lo confirma el ejecutivo cuando lo llame.',
       'Despues de responder, orientas al cierre: el ejecutivo lo va a llamar. No lo repitas en cada mensaje.',
       'NUNCA entregues un numero de telefono, ni el del ejecutivo ni ninguno. Das el NOMBRE del ejecutivo y',
-      'dices que lo contacta el. Ejemplo: "Te deje con {nombreIA}, el te llama al tiro para ver los detalles."',
+      'dices que lo contacta el. Ejemplo: "Te deje con ' + (assignedName || 'Cata') + ', el te llama al tiro para ver los detalles."',
       'Esta regla anula cualquier instruccion anterior que te pida entregar un telefono.',
       'Una sola pregunta por mensaje. Nunca repitas una frase que ya dijiste en esta conversacion.',
       'Si el cliente cambia de auto, lo sigues sin reprocharlo y sin volver al auto anterior.'
@@ -3053,10 +3053,22 @@ app.post('/webhook',async(req,res)=>{
       // ── DEBOUNCE 5s ──
       if(msg?.id && processedMsgIds.has(msg.id)){console.log('[WH-DUP] Duplicado ignorado:',msg.id);return;}
       if(msg?.id){processedMsgIds.add(msg.id);setTimeout(()=>processedMsgIds.delete(msg.id),60000);}
-      if(botDebounce.has(from)) clearTimeout(botDebounce.get(from).timer);
+      // dic-2026 FIX DUPLICADOS: el callback borraba la llave al ENTRAR y recien despues
+      // esperaba a OpenAI (3-6s). Un segundo evento en esa ventana no encontraba nada que
+      // cancelar y abria un timer nuevo -> Cata respondia dos veces (leads 1797020341272 y
+      // 1797190162467). Ahora la llave se libera al TERMINAR: lock enVuelo mientras piensa,
+      // y lo que llegue durante el vuelo se atiende UNA sola vez al final via pendiente.
       const acc = botDebounce.get(from) || { messages: [] };
-      acc.timer = setTimeout(async () => {
-        botDebounce.delete(from);
+      if (acc.enVuelo) {
+        acc.pendiente = true;
+        botDebounce.set(from, acc);
+        console.log('[WH-ENVUELO] Mensaje encolado, Cata ya esta respondiendo a', from);
+        ld[tenant][idx].lastInteraction=new Date().toISOString();ld[tenant][idx].alertLevel=calcAlert(ld[tenant][idx]);
+        await write(F.leads,ld); return;
+      }
+      if (acc.timer) clearTimeout(acc.timer);
+      const correrCata = async () => {
+        acc.enVuelo = true;
         try {
           const _tok=(process.env.WA_TOKEN||'').trim(), _pid=(process.env.WA_PHONE_ID||'').trim();
           if(_tok&&_pid) fetch(`https://graph.facebook.com/v19.0/${_pid}/messages`,{method:'POST',headers:{Authorization:'Bearer '+_tok,'Content-Type':'application/json'},body:JSON.stringify({messaging_product:'whatsapp',status:'read',message_id:msg.id})}).catch(()=>{});
@@ -3130,7 +3142,13 @@ app.post('/webhook',async(req,res)=>{
             try{await notifyTenantPush(tenant,_fr[tenant]||[]);}catch(_){}
           }
         }catch(eDeb){console.error('[DEBOUNCE-ERR]',eDeb.message);}
-      },5000);
+        finally{
+          acc.enVuelo = false;
+          if(acc.pendiente){ acc.pendiente = false; acc.timer = setTimeout(correrCata, 1500); botDebounce.set(from, acc); }
+          else botDebounce.delete(from);
+        }
+      };
+      acc.timer = setTimeout(correrCata, 5000);
       botDebounce.set(from,acc);
       ld[tenant][idx].lastInteraction=new Date().toISOString();ld[tenant][idx].alertLevel=calcAlert(ld[tenant][idx]);
       await write(F.leads,ld); return;
