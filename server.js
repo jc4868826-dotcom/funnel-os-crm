@@ -988,7 +988,11 @@ function extraerDeFormularioNativo(obj) {
 
 // Cuentas que NUNCA entran al rotativo aunque tengan rol 'vendedor' (gerencia / compras / RMG Parts).
 // También se puede excluir a cualquiera poniendo noRotar:true en su usuario.
-const NO_ROTAR = new Set(['rmgparts', 'comprador', 'gerente']);
+// dic-2026 (JC): el rotativo de ventas son solo Carlos (Cfracachan) y Daniela Brito
+// (Dbrito). 'Lzapata' es vendedora de otra linea interna de negocio y 'Dnarvaez'
+// quedo fuera del rotativo de autos: ninguna de las dos recibe leads de venta, ni
+// en la asignacion inicial ni en la reasignacion por SLA de 30 min (ambas usan rrNext).
+const NO_ROTAR = new Set(['rmgparts', 'comprador', 'gerente', 'Lzapata', 'Dnarvaez']);
 // Perfil "Vendedor JR": mismo rol funcional que un vendedor, pero en el rotativo
 // recibe 1 lead cada 2 vueltas (ponderacion 2x1). Ver rrSecuencia().
 const ROL_JR = 'vendedor_jr';
