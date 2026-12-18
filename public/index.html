@@ -702,7 +702,7 @@ async function ejecutarAnalisisIA(){
 </div>
 </div>
 <div id="av" class="app" style="display:none">
-<aside class="sb"><h1 id="bizName">FunnelOS</h1><div class="who" id="uBadge">—</div><nav><button class="active" data-view="dashboard">📊 Operación</button><button data-view="leads">📋 Leads</button><button data-view="chileautos" id="navCA" style="background:#e8f5e9;color:#2e7d32;font-weight:700">🏷 Chileautos</button><button data-view="espera-general" id="navEG" style="background:#ede9fe;color:#6d28d9;font-weight:700;display:none">⏳ En Espera</button><button data-view="compras" id="navCompras" style="background:#fff7ed;color:#d97706;font-weight:700">🛍 Compras RMG</button><button data-view="rmgparts" id="navRmgParts" style="background:#fef3c7;color:#b45309;font-weight:700">🛢 RMG Parts</button>
+<aside class="sb"><h1 id="bizName">FunnelOS</h1><div class="who" id="uBadge">—</div><nav><button class="active" data-view="dashboard">📊 Operación</button><button data-view="leads">📋 Leads</button><button data-view="chileautos" id="navCA" style="background:#e8f5e9;color:#2e7d32;font-weight:700">🏷 Chileautos</button><button data-view="espera-general" id="navEG" style="background:#ede9fe;color:#6d28d9;font-weight:700;display:none">⏳ En Espera</button><button data-view="compras" id="navCompras" style="background:#fff7ed;color:#d97706;font-weight:700">🛍 Compras RMG</button><button data-view="conect" id="navConect" style="background:#e0f2fe;color:#0369a1;font-weight:700">🔎 RMG Conect</button><button data-view="rmgparts" id="navRmgParts" style="background:#fef3c7;color:#b45309;font-weight:700">🛢 RMG Parts</button>
 <button data-view="pipeline">🗂 Pipeline</button><button data-view="monitor" id="navMonitor" style="background:linear-gradient(135deg,#0B1F3A,#0F7AE5);color:#fff;border:none;border-radius:8px;padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer;margin-left:4px;font-family:inherit">📺 Monitor</button><button data-view="analytics" id="navA">📈 Analítica</button><button data-view="team" id="navT">👥 Equipo</button><button data-view="inventario" id="navInv">🚗 Inventario</button><button data-view="bi" id="navBI" style="background:linear-gradient(135deg,#1a1a2e,#16213e);color:#a78bfa;border:none;border-radius:8px;padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer;margin-left:4px;font-family:inherit">🧠 BI</button><button data-view="analisis" id="navAnalisis" style="background:linear-gradient(135deg,#7c3aed,#4f46e5);color:#fff;border:none;border-radius:8px;padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer;margin-left:4px;font-family:inherit">🔍 Análisis IA</button><button data-view="auditoria" id="navAuditoria" style="background:linear-gradient(135deg,#0f766e,#0891b2);color:#fff;border:none;border-radius:8px;padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer;margin-left:4px;font-family:inherit">🔍 Auditoría</button><button data-view="reporte" id="navReporte" style="background:linear-gradient(135deg,#1d4ed8,#2563eb);color:#fff;border:none;border-radius:8px;padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer;margin-left:4px;font-family:inherit">📊 Reporte</button><button data-view="inspeccion" id="navInspeccion" style="background:linear-gradient(135deg,#0369a1,#0284c7);color:#fff;border:none;border-radius:8px;padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer;margin-left:4px;font-family:inherit">🚗 Inspección</button><button data-view="config" id="navC">⚙️ Config</button></nav><button onclick="syncInventario()" style="margin-top:6px;width:100%;background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;border:none;border-radius:8px;padding:8px 13px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit" id="btnSyncInv">🔄 Sync RMG</button>
 <button id="btnInstallApp" onclick="installApp()" style="display:none;margin-top:8px;background:linear-gradient(135deg,#D4A843,#F2C955);color:#0f172a;border:none;border-radius:8px;padding:8px 12px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;align-items:center;gap:6px;letter-spacing:.04em">📲 Instalar App</button>
 <button class="lout" id="loutB">Cerrar sesión</button></aside>
@@ -874,6 +874,39 @@ async function ejecutarAnalisisIA(){
   </div>
 </div>
 </div>
+<section id="view-conect" class="view">
+<div class="st" style="color:#0369a1; margin-bottom: 4px;">🔎 Sub-mundo: RMG Conect — búsqueda al comprador</div>
+<div style="display:flex;gap:18px;border-bottom:1px solid var(--bd);margin-bottom:14px;align-items:flex-end">
+    <button class="mtab" style="color:#0369a1; padding:8px 4px; background:none; border:none; border-bottom:2px solid #0369a1; cursor:pointer; font-weight:600; font-size:13px;" onclick="switchConectTab('leads', this)">📋 Lista de Encargos</button>
+    <button class="mtab" style="color:var(--tm); padding:8px 4px; background:none; border:none; border-bottom:2px solid transparent; cursor:pointer; font-weight:600; font-size:13px;" onclick="switchConectTab('pipeline', this)">🗂 Pipeline Kanban</button>
+    <button class="mtab" style="color:var(--tm); padding:8px 4px; background:none; border:none; border-bottom:2px solid transparent; cursor:pointer; font-weight:600; font-size:13px;" onclick="switchConectTab('analitica', this)">📈 Analítica</button>
+</div>
+<div id="conectResumenBox" style="background:var(--p);border:1px solid var(--bd);border-radius:var(--r);padding:18px 20px;margin-bottom:12px;display:flex;flex-wrap:wrap;align-items:center;gap:28px"></div>
+<div id="conectFiltroBar"></div>
+<div id="conect-leads" style="display:block;">
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
+      <input id="conectBuscar" oninput="renderConectFull()" placeholder="🔍 Buscar nombre, teléfono, encargo..." style="background:var(--p2);border:1px solid var(--bd);color:var(--tx);padding:6px 10px;border-radius:7px;font-family:inherit;font-size:12px;width:100%;max-width:280px">
+      <select id="conectEstadoFilt" onchange="renderConectFull()" style="background:var(--p2);border:1px solid var(--bd);color:var(--tx);padding:6px 10px;border-radius:7px;font-family:inherit;font-size:12px">
+        <option value="">Todos los estados</option>
+        <option>Nuevo Encargo</option>
+        <option>Encargo Tomado</option>
+        <option>Buscando</option>
+        <option>Propuestas Enviadas</option>
+        <option>En Negociación</option>
+        <option>Cerrado</option>
+        <option>Descartado</option>
+      </select>
+      <span id="conectFiltCount" style="font-size:11px;color:var(--tm);margin-left:auto"></span>
+    </div>
+    <div class="tw" id="conect-leads-tbl"></div>
+</div>
+<div id="conect-pipeline" style="display:none;">
+    <div class="kb" id="kbnConect" style="display:flex;gap:7px;overflow-x:auto;padding-bottom:10px;min-height:300px;"></div>
+</div>
+<div id="conect-analitica" style="display:none;">
+    <div id="conect-analitica-box"></div>
+</div>
+</section>
 <section id="view-compras" class="view">
 <div class="st" style="color:#d97706; margin-bottom: 4px;">🛍 Sub-mundo: Compras RMG</div>
 <div style="font-size:13px;color:var(--tm);margin-bottom:14px">Entorno aislado exclusivo para la gerencia de adquisición de vehículos.</div>
@@ -1762,7 +1795,7 @@ async function ejecutarAnalisisIA(){
 <div class="toast" id="tst"></div>
 <script>
 var calWeekOffset=0;
-const S={token:localStorage.getItem('ft')||null,user:JSON.parse(localStorage.getItem('fu')||'null'),tenant:localStorage.getItem('ftn')||'demo_automotora',config:null,leads:[],team:[],channels:[],users:[],range:{start:null,end:null,quick:'all'},seller:'',funMode:'unicos',leadsGestion:[],calidadMode:'periodo',calidadOpen:null,acc:new Set(JSON.parse(localStorage.getItem('fa')||'[]')),pollTimer:null,mid:null,slaOpen:null,funOpen:null,view:'dashboard',filtrosCompras:{start:null,end:null,seller:''},filtrosRmgParts:{start:null,end:null,seller:''}};
+const S={token:localStorage.getItem('ft')||null,user:JSON.parse(localStorage.getItem('fu')||'null'),tenant:localStorage.getItem('ftn')||'demo_automotora',config:null,leads:[],team:[],channels:[],users:[],range:{start:null,end:null,quick:'all'},seller:'',funMode:'unicos',leadsGestion:[],calidadMode:'periodo',calidadOpen:null,acc:new Set(JSON.parse(localStorage.getItem('fa')||'[]')),pollTimer:null,mid:null,slaOpen:null,funOpen:null,view:'dashboard',filtrosCompras:{start:null,end:null,seller:''},filtrosConect:{start:null,end:null,seller:''},filtrosRmgParts:{start:null,end:null,seller:''}};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fCLP=n=>'$'+(Number(n)||0).toLocaleString('es-CL');
@@ -1790,7 +1823,7 @@ $('liB').addEventListener('click',login);$('liP').addEventListener('keydown',e=>
 async function login(){$('liE').textContent='';try{const d=await api('POST','/api/auth/login',{username:$('liU').value.trim(),password:$('liP').value,tenant:$('liT').value});S.token=d.token;S.user=d.user;S.tenant=d.tenant;localStorage.setItem('fos_token',d.token);localStorage.setItem('ft',d.token);localStorage.setItem('fu',JSON.stringify(d.user));localStorage.setItem('ftn',d.tenant);enterApp();}catch(e){$('liE').textContent=e.message;}}
 function logout(){if(S.pollTimer)clearInterval(S.pollTimer);S.token=null;S.user=null;localStorage.removeItem('ft');localStorage.removeItem('fu');$('av').style.display='none';$('lv').style.display='grid';}
 $('loutB').addEventListener('click',()=>{api('POST','/api/auth/logout').catch(()=>{});logout();});
-function applyMenuPermissions(){if(!S.user||!S.user.permissions)return;const MAP={'operacion':['navDashboard'],'leads':['navLeads'],'chileautos':['navCA'],'espera':['navEG'],'compras':['navCompras'],'pipeline':['navPipeline'],'analitica':['navA'],'equipo':['navT'],'inventario':['navInv'],'bi':['navBI'],'analisis':['navAnalisis'],'auditoria':['navAuditoria'],'reporte':['navReporte'],'config':['navC']};for(const[mod,ids]of Object.entries(MAP)){const level=(S.user.permissions[mod]||0);ids.forEach(id=>{const el=document.getElementById(id);if(el&&level===0)el.style.display='none';});}}
+function applyMenuPermissions(){if(!S.user||!S.user.permissions)return;const MAP={'operacion':['navDashboard'],'leads':['navLeads'],'chileautos':['navCA'],'espera':['navEG'],'compras':['navCompras'],'conect':['navConect'],'pipeline':['navPipeline'],'analitica':['navA'],'equipo':['navT'],'inventario':['navInv'],'bi':['navBI'],'analisis':['navAnalisis'],'auditoria':['navAuditoria'],'reporte':['navReporte'],'config':['navC']};for(const[mod,ids]of Object.entries(MAP)){const level=(S.user.permissions[mod]||0);ids.forEach(id=>{const el=document.getElementById(id);if(el&&level===0)el.style.display='none';});}}
 async function enterApp(){$('lv').style.display='none';$('av').style.display='grid';requestNotifPermission();setTimeout(()=>initWebPush().catch(()=>{}),2000);try{const me=await api('GET','/api/me');if(me&&me.user){S.user=me.user;localStorage.setItem('fu',JSON.stringify(me.user));}}catch(e){}$('uBadge').textContent=(S.user?.name||'')+' · '+(S.user?.role||'');const isA=S.user?.role==='admin';const isAorSup=S.user?.role==='admin'||S.user?.role==='supervisor';['navA','navT','navC','lblS','selF','navReporte'].forEach(id=>{const el=$(id);if(el)el.style.display=isAorSup?'':'none';});applyMenuPermissions();try{S.config=await api('GET','/api/config');$('bizName').textContent=S.config.businessName||'FunnelOS';if(S.config.accentColor)document.documentElement.style.setProperty('--ac',S.config.accentColor);// Carga usuarios siempre (admin y vendedor) para que cUsr() resuelva nombres reales
   const users=await api('GET','/api/users').catch(()=>[]);S.users=users;
   const _cCfg=await api('GET','/api/config/canales').catch(()=>[]);if(_cCfg.length){S.canales=_cCfg;const _fc=$('filtCanal');if(_fc){const _prev=_fc.value;_fc.innerHTML='<option value="">Todos</option>'+_cCfg.map(c=>'<option value="'+c+'">'+c+'</option>').join('');_fc.value=_prev;}}
@@ -2003,10 +2036,10 @@ async function requestNotifPermission(){
 
 function renderDashVendedor(){if(!S.vendKpi)return;const k=S.vendKpi;const scF=$('scF'),scR=$('scR'),scC=$('scC'),scRS=$('scRS');if(scF)scF.textContent=k.sla?.fresh??'—';if(scR)scR.textContent=k.sla?.risk??'—';if(scC)scC.textContent=k.sla?.critical??'—';if(scRS)scRS.textContent=k.sla?.reassigned??'—';renderNuevosResumen();renderFunnel();}
 function isAdminOrSup(){return S.user?.role==='admin'||S.user?.role==='supervisor';}
-function renderAll(){const isA=S.user?.role==='admin';const isAorSup2=isA||S.user?.role==='supervisor';if(isA)renderDash();else renderDashVendedor();renderLeads();renderRmgParts();renderChileautos();renderEsperaGeneral();renderKanban(); if(typeof renderComprasFull === "function") renderComprasFull();renderCalendar();if(isAorSup2){renderAnalytics();renderTeam();}if(S.mid&&$('mbg').classList.contains('show'))refreshModalSilent();if(S.slaOpen)renderSlaPanel(S.slaOpen);if(S.funOpen)renderFunPanel(S.funOpen);try{checkNotifications();}catch(e){}}
+function renderAll(){const isA=S.user?.role==='admin';const isAorSup2=isA||S.user?.role==='supervisor';if(isA)renderDash();else renderDashVendedor();renderLeads();renderRmgParts();renderChileautos();renderEsperaGeneral();renderKanban(); if(typeof renderComprasFull === "function") renderComprasFull();if(typeof renderConectFull === "function") renderConectFull();renderCalendar();if(isAorSup2){renderAnalytics();renderTeam();}if(S.mid&&$('mbg').classList.contains('show'))refreshModalSilent();if(S.slaOpen)renderSlaPanel(S.slaOpen);if(S.funOpen)renderFunPanel(S.funOpen);try{checkNotifications();}catch(e){}}
 
-function normLeads(){const FC=['Compra Directa','Compramos tu Auto','Compramos tu auto','Compra Directa '];return(S.leads||[]).filter(l=>l.isCompraRmg!==true&&l.isRmgParts!==true&&!FC.includes((l.source||'').trim()));}
-function _excluirComprasYParts(arr){const FC=['Compra Directa','Compramos tu Auto','Compramos tu auto','Compra Directa '];return(arr||[]).filter(l=>l.isCompraRmg!==true&&l.isRmgParts!==true&&!FC.includes((l.source||'').trim()));}
+function normLeads(){const FC=['Compra Directa','Compramos tu Auto','Compramos tu auto','Compra Directa '];return(S.leads||[]).filter(l=>l.isCompraRmg!==true&&l.isRmgParts!==true&&l.isConect!==true&&(l.source||'').trim()!=='RMG Conect'&&!FC.includes((l.source||'').trim()));}
+function _excluirComprasYParts(arr){const FC=['Compra Directa','Compramos tu Auto','Compramos tu auto','Compra Directa '];return(arr||[]).filter(l=>l.isCompraRmg!==true&&l.isRmgParts!==true&&l.isConect!==true&&(l.source||'').trim()!=='RMG Conect'&&!FC.includes((l.source||'').trim()));}
 function funLeads(){return _excluirComprasYParts(S.leadsGestion);}
 // Solo cuenta notas escritas por un vendedor/humano real, no las que graba el sistema o la IA
 // (p.ej. "Sistema", "Bot", "Resumen IA" — mismo criterio usado en el resto de la app, ver notasVendedor).
@@ -3095,20 +3128,20 @@ function renderUserTable(users){const tbody=$('uTbd');tbody.innerHTML=users.map(
     ${u.role!=='admin'?`<button class="bdn udl">Eliminar</button>`:''}
   </td>
 </tr>`).join('');tbody.querySelectorAll('tr[data-un]').forEach(row=>{const un=row.dataset.un;row.querySelector('.usv').addEventListener('click',async()=>{const btn=row.querySelector('.usv');btn.disabled=true;btn.textContent='…';try{const payload={name:row.querySelector('.un').value.trim(),role:row.querySelector('.ur').value,phone:row.querySelector('.up').value.trim(),status:row.querySelector('.us').value};const pwField=row.querySelector('.upw');if(pwField&&pwField.value.trim()){payload.password=pwField.value.trim();}await api('PUT','/api/users/'+encodeURIComponent(un),payload);if(pwField)pwField.value='';toast(un+' actualizado ✓');await loadUsers();}catch(e){toast(e.message,true);}finally{btn.disabled=false;btn.textContent='Guardar';}});const delBtn=row.querySelector('.udl');if(delBtn)delBtn.addEventListener('click',async()=>{if(!confirm('¿Eliminar '+un+'?'))return;try{await api('DELETE','/api/users/'+encodeURIComponent(un));toast('Usuario eliminado');await loadUsers();}catch(e){toast(e.message,true);}});const prmBtn=row.querySelector('.uprm');if(prmBtn)prmBtn.addEventListener('click',()=>openPermsModal(un));});}
-function openPermsModal(username){const user=(S.users||[]).find(u=>u.username===username);if(!user)return;const MODULE_LABELS={operacion:'📊 Operación',leads:'📋 Leads',chileautos:'🚗 Chileautos',espera:'⏳ En Espera',compras:'🛒 Compras RMG',pipeline:'📌 Pipeline',analitica:'📈 Analítica',equipo:'👥 Equipo',inventario:'🚙 Inventario',bi:'🧠 BI',analisis:'🔍 Análisis IA',auditoria:'🔎 Auditoría',config:'⚙️ Config'};const perms=user.permissions||{};let html='<div style="padding:20px;max-width:640px;width:90vw"><h3 style="margin:0 0 16px;color:var(--tx)">🔐 Permisos: '+esc(user.name||username)+'</h3><table class="ut" style="width:100%;font-size:12px"><thead><tr><th style="text-align:left">Módulo</th><th>Sin acceso</th><th>Lectura</th><th>Edición</th><th>Agregar/Eliminar</th></tr></thead><tbody>';Object.entries(MODULE_LABELS).forEach(([mod,label])=>{const cur=perms[mod]||0;html+=`<tr><td style="font-size:11.5px;font-weight:600;padding:4px 6px">${label}</td>${[0,1,2,3].map(v=>`<td style="text-align:center;padding:4px"><input type="radio" name="eprm_${mod}" value="${v}" ${cur===v?'checked':''}></td>`).join('')}</tr>`;});html+='</tbody></table><div style="margin-top:12px;display:flex;align-items:center;gap:8px"><input type="checkbox" id="epCanReassign" style="width:16px;height:16px;cursor:pointer" '+(user.canReassign?'checked':'')+'>  <label for="epCanReassign" style="cursor:pointer;font-size:12.5px;color:var(--tx)">🔄 Puede reasignar leads a otros usuarios</label></div><div style="margin-top:16px;display:flex;gap:8px"><button class="bp" id="epSaveBtn" style="flex:1">Guardar Permisos</button><button class="bs" id="epCancelBtn">Cancelar</button></div></div>';const overlay=document.createElement('div');overlay.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;display:flex;align-items:center;justify-content:center';overlay.innerHTML=html;document.body.appendChild(overlay);overlay.querySelector('#epCancelBtn').onclick=()=>overlay.remove();overlay.querySelector('#epSaveBtn').onclick=async()=>{const newPerms={};['operacion','leads','chileautos','espera','compras','pipeline','analitica','equipo','inventario','bi','analisis','auditoria','config'].forEach(mod=>{const sel=overlay.querySelector('input[name="eprm_'+mod+'"]:checked');newPerms[mod]=sel?parseInt(sel.value):0;});const canReassign=overlay.querySelector('#epCanReassign')?.checked||false;try{await api('PUT','/api/users/'+encodeURIComponent(username),{permissions:newPerms,canReassign});toast(username+' permisos actualizados ✓');await loadUsers();}catch(e){toast(e.message,true);}overlay.remove();};}
+function openPermsModal(username){const user=(S.users||[]).find(u=>u.username===username);if(!user)return;const MODULE_LABELS={operacion:'📊 Operación',leads:'📋 Leads',chileautos:'🚗 Chileautos',espera:'⏳ En Espera',compras:'🛒 Compras RMG',conect:'🔎 RMG Conect',pipeline:'📌 Pipeline',analitica:'📈 Analítica',equipo:'👥 Equipo',inventario:'🚙 Inventario',bi:'🧠 BI',analisis:'🔍 Análisis IA',auditoria:'🔎 Auditoría',config:'⚙️ Config'};const perms=user.permissions||{};let html='<div style="padding:20px;max-width:640px;width:90vw"><h3 style="margin:0 0 16px;color:var(--tx)">🔐 Permisos: '+esc(user.name||username)+'</h3><table class="ut" style="width:100%;font-size:12px"><thead><tr><th style="text-align:left">Módulo</th><th>Sin acceso</th><th>Lectura</th><th>Edición</th><th>Agregar/Eliminar</th></tr></thead><tbody>';Object.entries(MODULE_LABELS).forEach(([mod,label])=>{const cur=perms[mod]||0;html+=`<tr><td style="font-size:11.5px;font-weight:600;padding:4px 6px">${label}</td>${[0,1,2,3].map(v=>`<td style="text-align:center;padding:4px"><input type="radio" name="eprm_${mod}" value="${v}" ${cur===v?'checked':''}></td>`).join('')}</tr>`;});html+='</tbody></table><div style="margin-top:12px;display:flex;align-items:center;gap:8px"><input type="checkbox" id="epCanReassign" style="width:16px;height:16px;cursor:pointer" '+(user.canReassign?'checked':'')+'>  <label for="epCanReassign" style="cursor:pointer;font-size:12.5px;color:var(--tx)">🔄 Puede reasignar leads a otros usuarios</label></div><div style="margin-top:16px;display:flex;gap:8px"><button class="bp" id="epSaveBtn" style="flex:1">Guardar Permisos</button><button class="bs" id="epCancelBtn">Cancelar</button></div></div>';const overlay=document.createElement('div');overlay.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;display:flex;align-items:center;justify-content:center';overlay.innerHTML=html;document.body.appendChild(overlay);overlay.querySelector('#epCancelBtn').onclick=()=>overlay.remove();overlay.querySelector('#epSaveBtn').onclick=async()=>{const newPerms={};['operacion','leads','chileautos','espera','compras','conect','pipeline','analitica','equipo','inventario','bi','analisis','auditoria','config'].forEach(mod=>{const sel=overlay.querySelector('input[name="eprm_'+mod+'"]:checked');newPerms[mod]=sel?parseInt(sel.value):0;});const canReassign=overlay.querySelector('#epCanReassign')?.checked||false;try{await api('PUT','/api/users/'+encodeURIComponent(username),{permissions:newPerms,canReassign});toast(username+' permisos actualizados ✓');await loadUsers();}catch(e){toast(e.message,true);}overlay.remove();};}
 function toggleClave(){const i=$('cfgClave');i.type=i.type==='password'?'text':'password';}
 document.addEventListener('click',async(e)=>{if(e.target&&e.target.id==='cfgRoutingSB'){const btn=e.target;btn.disabled=true;btn.textContent='…';try{const defaultAssignee=$('cfgDefaultAssignee')?.value||null;const comprasAssignees=Array.from($('cfgComprasAssignees')?.selectedOptions||[]).map(o=>o.value);await api('PUT','/api/config/routing',{defaultAssignee,comprasAssignees});toast('Asignación guardada ✓');}catch(err){toast(err.message,true);}finally{btn.disabled=false;btn.textContent='Guardar Asignación';}}});
 $('cfgSB').addEventListener('click',async()=>{const btn=$('cfgSB');btn.disabled=true;btn.textContent='…';try{const n=$('cfgN').value.trim(),ac=$('cfgC').value,clave=$('cfgClave')?.value?.trim();const payload={businessName:n,accentColor:ac};if(clave){payload.newPassword=clave;}await api('PUT','/api/config',payload);if(clave&&payload.newPassword){await api('PUT','/api/config/password',{newPassword:clave}).catch(()=>{});}$('bizName').textContent=n||'RMG Autos';document.documentElement.style.setProperty('--ac',ac);if($('cfgClave'))$('cfgClave').value='';toast('Configuración guardada ✓');}catch(e){toast(e.message,true);}finally{btn.disabled=false;btn.textContent='Guardar Empresa';}});
-const MODULE_LABELS_NU={operacion:'📊 Operación',leads:'📋 Leads',chileautos:'🚗 Chileautos',espera:'⏳ En Espera',compras:'🛒 Compras RMG',pipeline:'📌 Pipeline',analitica:'📈 Analítica',equipo:'👥 Equipo',inventario:'🚙 Inventario',bi:'🧠 BI',analisis:'🔍 Análisis IA',auditoria:'🔎 Auditoría',config:'⚙️ Config'};
+const MODULE_LABELS_NU={operacion:'📊 Operación',leads:'📋 Leads',chileautos:'🚗 Chileautos',espera:'⏳ En Espera',compras:'🛒 Compras RMG',conect:'🔎 RMG Conect',pipeline:'📌 Pipeline',analitica:'📈 Analítica',equipo:'👥 Equipo',inventario:'🚙 Inventario',bi:'🧠 BI',analisis:'🔍 Análisis IA',auditoria:'🔎 Auditoría',config:'⚙️ Config'};
 function _defaultPermsForRoleNU(role){
-  if(role==='tasador')return{operacion:0,leads:0,chileautos:0,espera:0,compras:3,pipeline:0,analitica:1,equipo:0,inventario:1,bi:0,analisis:0,auditoria:0,config:0};
-  return{operacion:2,leads:2,chileautos:1,espera:1,compras:0,pipeline:2,analitica:1,equipo:1,inventario:1,bi:0,analisis:0,auditoria:0,config:0};
+  if(role==='tasador')return{operacion:0,leads:0,chileautos:0,espera:0,compras:3,conect:0,pipeline:0,analitica:1,equipo:0,inventario:1,bi:0,analisis:0,auditoria:0,config:0};
+  return{operacion:2,leads:2,chileautos:1,espera:1,compras:0,conect:0,pipeline:2,analitica:1,equipo:1,inventario:1,bi:0,analisis:0,auditoria:0,config:0};
 }
 function populatePermsTable(){const body=$('nuPermsBody');if(!body)return;const defaultPerms=_defaultPermsForRoleNU($('nuR')?.value);body.innerHTML=Object.entries(MODULE_LABELS_NU).map(([mod,label])=>{const def=defaultPerms[mod]||0;return`<tr><td style="font-size:11.5px;font-weight:600;padding:4px 6px">${label}</td>${[0,1,2,3].map(v=>`<td style="text-align:center;padding:4px"><input type="radio" name="perm_${mod}" value="${v}" ${def===v?'checked':''}></td>`).join('')}</tr>`;}).join('');}
 $('addUB').addEventListener('click',()=>{$('nuF').style.display='block';$('addUB').style.display='none';$('nuU').focus();populatePermsTable();});
 $('nuR')&&$('nuR').addEventListener('change',populatePermsTable);
 $('nuCn').addEventListener('click',()=>{$('nuF').style.display='none';$('addUB').style.display='';});
-$('nuSv').addEventListener('click',async()=>{const btn=$('nuSv');btn.disabled=true;btn.textContent='…';try{const u=$('nuU').value.trim(),pw=$('nuPw').value.trim()||'demo',n=$('nuN').value.trim(),r=$('nuR').value,ph=$('nuPh').value.trim(),st=$('nuSt').value;if(!u||!n)throw new Error('Username y nombre requeridos');const perms={};['operacion','leads','chileautos','espera','compras','pipeline','analitica','equipo','inventario','bi','analisis','auditoria','config'].forEach(mod=>{const sel=document.querySelector('input[name="perm_'+mod+'"]:checked');perms[mod]=sel?parseInt(sel.value):0;});const canReassign=$('nuCanReassign')?.checked||false;await api('POST','/api/users',{username:u,password:pw,name:n,role:r,phone:ph,status:st,permissions:perms,canReassign});toast(u+' creado ✓');[$('nuU'),$('nuPw'),$('nuN'),$('nuPh')].forEach(i=>i.value='');if($('nuCanReassign'))$('nuCanReassign').checked=false;$('nuF').style.display='none';$('addUB').style.display='';await loadUsers();}catch(e){toast(e.message,true);}finally{btn.disabled=false;btn.textContent='Crear';}});
+$('nuSv').addEventListener('click',async()=>{const btn=$('nuSv');btn.disabled=true;btn.textContent='…';try{const u=$('nuU').value.trim(),pw=$('nuPw').value.trim()||'demo',n=$('nuN').value.trim(),r=$('nuR').value,ph=$('nuPh').value.trim(),st=$('nuSt').value;if(!u||!n)throw new Error('Username y nombre requeridos');const perms={};['operacion','leads','chileautos','espera','compras','conect','pipeline','analitica','equipo','inventario','bi','analisis','auditoria','config'].forEach(mod=>{const sel=document.querySelector('input[name="perm_'+mod+'"]:checked');perms[mod]=sel?parseInt(sel.value):0;});const canReassign=$('nuCanReassign')?.checked||false;await api('POST','/api/users',{username:u,password:pw,name:n,role:r,phone:ph,status:st,permissions:perms,canReassign});toast(u+' creado ✓');[$('nuU'),$('nuPw'),$('nuN'),$('nuPh')].forEach(i=>i.value='');if($('nuCanReassign'))$('nuCanReassign').checked=false;$('nuF').style.display='none';$('addUB').style.display='';await loadUsers();}catch(e){toast(e.message,true);}finally{btn.disabled=false;btn.textContent='Crear';}});
 const ALL_ST=['esperando_respuesta_chileautos','esperando_respuesta_general','Nuevo','En Proceso','Contactado','Calificado','Negociación','Agendado','Reservado','Seguimiento','Cerrado','Abandonado','Peritaje','Negociando Compra','Oferta Lanzada','Comprado','Descartado'];
 function findLead(id){let l=S.leads.find(x=>x.id==id);if(l)return l;for(const v of S.team||[]){const f=(v.leads||[]).find(x=>x.id==id);if(f)return f;}return null;}
 
@@ -4772,6 +4805,107 @@ let lh = `<div class="tr2 hd" style="${gc}"><div></div><div>Cliente</div><div>Te
             <div class="kpi-card"><div class="kpi-stat"><div class="ks-n" style="color:#f59e0b">${evaluando}</div><div class="ks-l">En Evaluación</div></div></div>
             <div class="kpi-card"><div class="kpi-stat"><div class="ks-n" style="color:#3b82f6">${ofertados}</div><div class="ks-l">Ofertas Lanzadas</div></div></div>
             <div class="kpi-card"><div class="kpi-stat"><div class="ks-n" style="color:#10b981">${comprados}</div><div class="ks-l">Autos Comprados</div></div></div>
+         </div>`;
+    }
+}
+
+function switchConectTab(tab, btn) {
+    document.querySelectorAll('#view-conect .mtab').forEach(b => { b.style.color='var(--tm)'; b.style.borderBottomColor='transparent'; });
+    btn.style.color = '#0369a1'; btn.style.borderBottomColor = '#0369a1';
+    document.getElementById('conect-leads').style.display = 'none';
+    document.getElementById('conect-pipeline').style.display = 'none';
+    document.getElementById('conect-analitica').style.display = 'none';
+    document.getElementById('conect-' + tab).style.display = 'block';
+}
+
+// status interno -> etapa del pipeline de busqueda
+function _conectStageGlobal(status) {
+    const s = (status || '').toLowerCase().trim();
+    if (s === 'nuevo') return 'Nuevo Encargo';
+    if (['contactado','en proceso'].includes(s)) return 'Encargo Tomado';
+    if (['calificado','agendado'].includes(s)) return 'Buscando';
+    if (['seguimiento'].includes(s)) return 'Propuestas Enviadas';
+    if (['negociaci\u00f3n','negociacion','reservado'].includes(s)) return 'En Negociaci\u00f3n';
+    if (s === 'cerrado') return 'Cerrado';
+    if (['abandonado','perdido'].includes(s)) return 'Descartado';
+    const etapas = ['Nuevo Encargo','Encargo Tomado','Buscando','Propuestas Enviadas','En Negociaci\u00f3n','Cerrado','Descartado'];
+    if (etapas.includes(status)) return status;
+    return 'Encargo Tomado';
+}
+
+function _esLeadConect(l){ return l && (l.isConect === true || (l.source||'').trim() === 'RMG Conect'); }
+
+async function renderConectFull() {
+    const fbK = document.getElementById('conectFiltroBar');
+    if(fbK){fbK.innerHTML=_filtroBarHTML('conect',S.filtrosConect);_wireFiltroBar('conect',S.filtrosConect,renderConectFull);}
+    let allLeads = S.leads || [];
+    try {
+      const fresh = await api('GET', '/api/leads');
+      if (Array.isArray(fresh)) allLeads = fresh;
+    } catch(e) { /* usar S.leads como fallback */ }
+    const leads = _filtrarPorFechaVendedor(allLeads.filter(_esLeadConect), S.filtrosConect);
+    renderLeadsResumenBox('conectResumenBox','_conectResumenLeads',leads,'ENCARGOS RMG CONECT EN EL PER\u00cdODO');
+
+    const cl = document.getElementById('conect-leads-tbl');
+    if(cl) {
+        const busq = (document.getElementById('conectBuscar')||{}).value?.toLowerCase().trim()||'';
+        const estFilt = (document.getElementById('conectEstadoFilt')||{}).value||'';
+        let leadsVis = leads;
+        if(busq) leadsVis = leadsVis.filter(l => (l.name||'').toLowerCase().includes(busq)||(l.phone||'').includes(busq)||(l.interest||'').toLowerCase().includes(busq));
+        if(estFilt) leadsVis = leadsVis.filter(l => _conectStageGlobal(l.status) === estFilt);
+        const cfc = document.getElementById('conectFiltCount');
+        if(cfc) cfc.textContent = (busq||estFilt) ? leadsVis.length+' resultado'+(leadsVis.length!==1?'s':'') : leadsVis.length+' encargos';
+        const gc = 'grid-template-columns:10px 1.5fr 1fr 1.5fr 1fr 1fr 0.8fr 0.8fr auto';
+        let lh = `<div class="tr2 hd" style="${gc}"><div></div><div>Cliente</div><div>Tel\u00e9fono</div><div>Qu\u00e9 busca</div><div>Etapa</div><div>Ingreso</div><div>\u00dalt. Acci\u00f3n</div><div></div></div>`;
+        let lr = leadsVis.length ? leadsVis.map(l => {
+            const unreadDot = l.unread ? '<div class="ud" style="width:12px;height:12px;background:#ef4444;box-shadow:0 0 8px rgba(239,68,68,0.8);animation:pl 1.2s infinite;margin:auto"></div>' : '<div></div>';
+            const nameStyle = l.unread ? 'color:var(--tx);font-weight:800;font-size:13px' : 'color:var(--ts);font-weight:600';
+            const rowBg = l.unread ? 'background:rgba(239,68,68,0.04)' : '';
+            return `<div class="tr2" style="${gc};${rowBg}" onclick="if(typeof openModal==='function')openModal(${l.id})">
+                ${unreadDot}
+                <div><strong style="${nameStyle};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(l.name)}</strong></div>
+                <div style="font-size:11.5px;color:var(--tm)">${esc(l.phone||'')}</div>
+                <div style="font-size:11.5px;color:var(--tm);font-weight:600">${esc(l.interest || 'Encargo de b\u00fasqueda')}</div>
+                <div><span class="sb3 y">${esc(_conectStageGlobal(l.status))}</span></div>
+                <div style="font-size:11px;color:var(--tm)">${fDT(l.createdAt||l.lastInteraction)}</div>
+                <div style="font-size:11px;color:var(--tm);font-weight:${l.unread?'700':'400'}">${fMin(mAgo(l.lastInteraction))}</div>
+                <div><button class="bs" style="padding:2px 6px;font-size:10px">Abrir</button></div>
+            </div>`;
+        }).join('') : '<div class="ke" style="padding:20px">No hay encargos de RMG Conect todav\u00eda.</div>';
+        cl.innerHTML = lh + lr;
+    }
+    const cont = document.getElementById('kbnConect');
+    if(cont) {
+        const stages = ['Nuevo Encargo','Encargo Tomado','Buscando','Propuestas Enviadas','En Negociaci\u00f3n','Cerrado','Descartado'];
+        let khtml = '';
+        stages.forEach(st => {
+            const stLeads = leads.filter(l => _conectStageGlobal(l.status) === st);
+            khtml += `<div class="kbc" style="flex:0 0 240px;max-width:240px;background:var(--p);border:1px solid var(--bd);border-radius:var(--r);display:flex;flex-direction:column;max-height:calc(80vh - 40px)">
+                <div class="kbh" style="padding:8px 10px;border-bottom:1px solid var(--bd);font-size:11px;font-weight:700;color:var(--tm);text-transform:uppercase;">
+                    ${st} <span class="cnt" style="background:var(--p2);color:var(--ts);padding:2px 6px;border-radius:999px;margin-left:auto">${stLeads.length}</span>
+                </div>
+                <div class="kbs" style="flex:1;overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:6px;">
+                    ${stLeads.map(l => `<div class="kc" onclick="if(typeof openModal==='function')openModal(${l.id})" style="background:var(--p2);border:1px solid var(--bd);border-radius:7px;padding:10px;cursor:pointer;display:flex;flex-direction:column;gap:4px">
+                        <div style="font-weight:700;font-size:12.5px;color:var(--tx)">${esc(l.name)}</div>
+                        <div style="font-size:11px;color:var(--tm);white-space:normal;line-height:1.2">${esc(l.interest || 'Encargo de b\u00fasqueda')}</div>
+                        <div style="font-size:10.5px;color:var(--ac);font-weight:600">${esc(l.phone || '')}</div>
+                    </div>`).join('')}
+                </div>
+            </div>`;
+        });
+        cont.innerHTML = khtml;
+    }
+    const ka = document.getElementById('conect-analitica-box');
+    if(ka) {
+         const total = leads.length;
+         const activos = leads.filter(l => !['nuevo','cerrado','abandonado','perdido'].includes((l.status||'').toLowerCase().trim())).length;
+         const propuestas = leads.filter(l => ['Propuestas Enviadas','En Negociaci\u00f3n'].includes(_conectStageGlobal(l.status))).length;
+         const cerrados = leads.filter(l => (l.status||'').toLowerCase().trim() === 'cerrado').length;
+         ka.innerHTML = `<div class="kpi-grid">
+            <div class="kpi-card"><div class="kpi-stat"><div class="ks-n">${total}</div><div class="ks-l">Encargos Recibidos</div></div></div>
+            <div class="kpi-card"><div class="kpi-stat"><div class="ks-n" style="color:#f59e0b">${activos}</div><div class="ks-l">En Curso</div></div></div>
+            <div class="kpi-card"><div class="kpi-stat"><div class="ks-n" style="color:#3b82f6">${propuestas}</div><div class="ks-l">Con Propuestas</div></div></div>
+            <div class="kpi-card"><div class="kpi-stat"><div class="ks-n" style="color:#10b981">${cerrados}</div><div class="ks-l">Encargos Cerrados</div></div></div>
          </div>`;
     }
 }

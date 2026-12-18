@@ -1069,6 +1069,15 @@ async function getComprasAssignee(tenant) {
   return await getDefaultAssignee(tenant);
 }
 
+async function getConectAssignee(tenant) {
+  try {
+    const users = await tRead(F.users, tenant);
+    const u = users.find(x => x.username === CONECT_ASSIGNEE && x.status !== 'Inactivo');
+    if (u) return u;
+  } catch(e) { console.error('[getConectAssignee]', e.message); }
+  return await getDefaultAssignee(tenant);
+}
+
 function _santiagoNowString() {
   try {
     return new Intl.DateTimeFormat('es-CL', { timeZone: 'America/Santiago', hour: 'numeric', minute: 'numeric', hour12: false, weekday: 'long' }).format(new Date());
@@ -1889,6 +1898,13 @@ function limpiarRespuestaCata(txt){
 const ADS_COMPRA_RMG = {
   '120252582336930682': 'Carrusel Compra Navidad \u2014 Gift Card $100.000'
 };
+// dic-2026: RMG Conect — servicio de busqueda al comprador. Submundo propio en el CRM,
+// asignado SIEMPRE a Luisa (Lzapata), fuera del rotativo de vendedores.
+const ADS_CONECT_RMG = {
+  '120252733300680682': 'RMG Conect \u2014 Carrusel Busqueda'
+};
+const CONECT_ASSIGNEE = 'Lzapata';
+const HEADLINES_CONECT = ['rmg conect','tu proximo auto, a tu medida','tu pr\u00f3ximo auto, a tu medida','3 propuestas. tu decision','3 propuestas. tu decisi\u00f3n','elige con confianza'];
 const MARCAS_RMG = ['toyota','hyundai','kia','chevrolet','nissan','mazda','suzuki','peugeot','citroen','renault','ford','volkswagen','vw','mitsubishi','subaru','honda','jeep','dodge','ram','fiat','mg','chery','great wall','haval','jac','maxus','ssangyong','changan','baic','dfsk','isuzu','mercedes','bmw','audi','volvo','opel','seat','skoda','land rover','mini','tesla','byd'];
 
 // dic-2026: Cata pregunta marca/modelo, anio, km y patente, pero nada guardaba esas
@@ -1933,6 +1949,12 @@ function extraerDatosVehiculo(chatHistory){
   return out;
 }
 
+function adConectRmg(tr){
+  if(!tr) return null;
+  const ids=[tr.ad_id,tr.source_id].filter(Boolean).map(String);
+  for(const id of ids){ if(ADS_CONECT_RMG[id]) return ADS_CONECT_RMG[id]; }
+  return null;
+}
 function adCompraRmg(tr){
   if(!tr) return null;
   const ids=[tr.ad_id,tr.source_id].filter(Boolean).map(String);
@@ -2886,6 +2908,7 @@ app.post('/webhook',async(req,res)=>{
         const HEADLINES_COMPRA = ['compramos tu auto','vende tu auto','te compramos tu auto','vende tu auto hoy'];
         const esRmgPartsAd = RMG_PARTS_KEYWORDS_RE.test(titularAd) || (typeof body === 'string' && RMG_PARTS_KEYWORDS_RE.test(body));
         const campanaCompraAd = adCompraRmg(adTracing);
+        const campanaConectAd = adConectRmg(adTracing);
         if (esRmgPartsAd) {
             detectedSource = 'RMG Parts';
         } else if (campanaCompraAd || HEADLINES_COMPRA.some(h => titularAd.toLowerCase().includes(h))) {
@@ -2893,9 +2916,14 @@ app.post('/webhook',async(req,res)=>{
             // "vender mi auto", etc.) — misrouteaba leads de venta normal que mencionaban esas
             // palabras sin venir de un anuncio de compra. Ahora depende solo del anuncio de Meta.
             detectedSource = 'Compra Directa';
+        } else if (campanaConectAd || HEADLINES_CONECT.some(h => titularAd.toLowerCase().includes(h))) {
+            detectedSource = 'RMG Conect';
         }
 
-        if (detectedSource === 'RMG Parts') {
+        if (detectedSource === 'RMG Conect') {
+            detectedInterest = 'Encargo de busqueda';
+            portalNote = `Lead desde el anuncio de RMG CONECT (ID: ${adId}) \u2014 ${campanaConectAd || titularAd}. Es un encargo de BUSQUEDA: el cliente no compra del patio, nos pide buscar un auto en el mercado. Cata debe tomar uso, presupuesto y plazo, explicar el 50/50 (50% al contratar, 50% cuando el auto ya es suyo) y derivar a Luisa. Mensaje inicial: "${body.slice(0, 100)}"`;
+        } else if (detectedSource === 'RMG Parts') {
             detectedInterest = titularAd || 'Anuncio RMG Parts';
             portalNote = `Lead desde Meta Ads — cuenta publicitaria RMG Parts (lubricantes industriales / Vistony). Anuncio: "${detectedInterest}". Mensaje inicial: "${body.slice(0, 100)}"`;
         } else {
@@ -2952,11 +2980,13 @@ app.post('/webhook',async(req,res)=>{
       // asigna igual que cualquier otro lead de Meta Ads (rotativo de vendedores activos), nunca a gerencia.
       const esCompra = detectedSource === 'Compra Directa';
       const esRmgParts = detectedSource === 'RMG Parts';
+      const esConect = detectedSource === 'RMG Conect';
       // nov-2026: antes iba hardcodeado al username literal 'comprador', bypaseando la config de
       // asignación de compras. Ahora usa getComprasAssignee() — mismo criterio que el formulario web
       // "Compramos tu Auto" — así respeta a quien esté configurado (hoy: Robert Fuentes / Rfuentes).
       const compraAssigneeObj = esCompra ? await getComprasAssignee(tenant) : null;
-      const assignedFinal = esCompra ? compraAssigneeObj.username : assignedObj.username;
+      const conectAssigneeObj = esConect ? await getConectAssignee(tenant) : null;
+      const assignedFinal = esCompra ? compraAssigneeObj.username : (esConect ? conectAssigneeObj.username : assignedObj.username);
 
       ld[tenant].unshift({
         id: Date.now(), name: contactName, phone: '+'+from,
@@ -2965,6 +2995,7 @@ app.post('/webhook',async(req,res)=>{
         ...(leadCerradoPrevioId ? { reingresoDeLeadId: leadCerradoPrevioId } : {}),
         interest: detectedInterest,
         isRmgParts: esRmgParts,
+        isConect: esConect,
         assignedTo: assignedFinal, botActive: true,
         alertLevel: 'none', intentSignal: 'NONE', unread: true,
         notes: initNotes, chatHistory: [],
@@ -2972,7 +3003,9 @@ app.post('/webhook',async(req,res)=>{
       });
       idx = 0;
       const srcTag = detectedSource !== 'WhatsApp' ? ` [${detectedSource}]` : '';
-      if (esCompra) {
+      if (esConect) {
+        alertStaff(tenant, conectAssigneeObj, 'Nuevo Lead Conect', `NUEVO ENCARGO RMG CONECT: ${contactName} — "${detectedInterest.slice(0,60)}".`);
+      } else       if (esCompra) {
         alertStaff(tenant, compraAssigneeObj, '🛍 Nuevo Lead Compra', `🛍 NUEVO LEAD COMPRA: ${contactName} — "${detectedInterest.slice(0,60)}".`);
       } else {
         alertStaff(tenant, assignedObj, '🔔 Nuevo Lead WA', `🔔 NUEVO LEAD WA${srcTag}: ${contactName} — "${detectedInterest.slice(0,60)}" — atiéndelo ahora.`);
@@ -3008,8 +3041,10 @@ app.post('/webhook',async(req,res)=>{
     } else if (mt_meta) {
         const _HEADLINES_COMPRA = ['compramos tu auto','vende tu auto','te compramos tu auto','vende tu auto hoy'];
         const _campCompra = adCompraRmg(adTracing);
-        newSource = (_campCompra || (adTracing && adTracing.headline && _HEADLINES_COMPRA.some(h => adTracing.headline.toLowerCase().includes(h)))) ? 'Compra Directa' : 'Meta Ads';
-        newInterest = _campCompra ? 'Vehiculo a tasar' : ((adTracing && adTracing.headline) ? adTracing.headline : 'Anuncio Meta Ads');
+        const _campConect = adConectRmg(adTracing);
+        const _esConectRe = !!_campConect || !!(adTracing && adTracing.headline && HEADLINES_CONECT.some(h => adTracing.headline.toLowerCase().includes(h)));
+        newSource = (_campCompra || (adTracing && adTracing.headline && _HEADLINES_COMPRA.some(h => adTracing.headline.toLowerCase().includes(h)))) ? 'Compra Directa' : (_esConectRe ? 'RMG Conect' : 'Meta Ads');
+        newInterest = _campCompra ? 'Vehiculo a tasar' : (_esConectRe ? 'Encargo de busqueda' : ((adTracing && adTracing.headline) ? adTracing.headline : 'Anuncio Meta Ads'));
         // dic-2026: se quita la reescritura por marca de la Promo Mundialera, que pisaba
         // el titular real de la lamina en los reingresos. newInterest ya trae adTracing.headline.
     } else if (mt_yapo) {
