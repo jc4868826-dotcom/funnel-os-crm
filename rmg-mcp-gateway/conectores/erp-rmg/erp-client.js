@@ -6,11 +6,83 @@ const cfg = JSON.parse(fs.readFileSync(new URL('./erp-config.json', import.meta.
 // Las variables de entorno ERP_BASE_URL / ERP_LOGIN_URL permiten apuntar a un servidor de pruebas.
 const BASE_URL = process.env.ERP_BASE_URL || cfg.baseUrl;
 const LOGIN_URL = process.env.ERP_LOGIN_URL || cfg.login.url;
+// Defensivo: index.mjs precarga este módulo al arrancar el gateway. Un ERP_BASE_URL
+// mal escrito no debe tirar abajo el arranque de los cuatro conectores.
+const ORIGIN = (() => {
+  try {
+    return new URL(BASE_URL).origin;
+  } catch {
+    return 'https://gestion.rmgautos.cl';
+  }
+})();
 
 let session = { token: null, cookies: [], prefix: null };
 
 const getPath = (obj, path) => path.split('.').reduce((o, k) => (o == null ? o : o[k]), obj);
 const md5 = (s) => crypto.createHash('md5').update(s).digest('hex');
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ── Protección anti-bots del hosting ─────────────────────────────────────────
+// El hosting de gestion.rmgautos.cl corre Imunify360 con bot-protection. Bloquea
+// por User-Agent y comportamiento: un cliente sin UA (el de fetch de Node) queda
+// marcado como automatización. Por eso el conector se presenta con las mismas
+// cabeceras que manda el propio front del ERP desde el navegador.
+const UA = process.env.ERP_USER_AGENT
+  || 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+const cabecerasBase = () => ({
+  'User-Agent': UA,
+  Accept: 'application/json, text/javascript, */*; q=0.01',
+  'Accept-Language': 'es-CL,es;q=0.9,en;q=0.8',
+  'Content-Type': 'application/json',
+  'X-Requested-With': 'XMLHttpRequest',
+  Origin: ORIGIN,
+  Referer: `${ORIGIN}/`,
+  'Sec-Fetch-Site': 'same-origin',
+  'Sec-Fetch-Mode': 'cors',
+  'Sec-Fetch-Dest': 'empty',
+});
+
+// Un bloqueo del WAF no es un problema de credenciales y NO se debe reintentar:
+// reintentar sobre un bloqueo sólo lo profundiza.
+const RE_WAF = /imunify|bot.?protection|whitelist|mod.?security|captcha|access denied by/i;
+
+class BloqueoWAF extends Error {
+  constructor(status, detalle) {
+    super(
+      `Protección anti-bots del hosting del ERP bloqueó la petición (HTTP ${status}). `
+      + `${detalle} `
+      + 'No es un problema de usuario ni de clave: hay que autorizar en Imunify360 las IPs de salida del gateway.',
+    );
+    this.name = 'BloqueoWAF';
+    this.waf = true;
+  }
+}
+
+function revisarWAF(status, texto, json) {
+  if (status !== 403 && status !== 406 && status !== 429) return;
+  const msg = typeof json?.message === 'string' ? json.message : '';
+  const muestra = msg || (texto || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+  if (RE_WAF.test(msg) || RE_WAF.test(texto || '')) throw new BloqueoWAF(status, muestra);
+}
+
+// Acumula cookies en vez de reemplazarlas: Imunify360 entrega una cookie de
+// autorización al dejar pasar una petición, y perderla obliga a pasar el filtro
+// de nuevo en cada llamada.
+function guardarCookies(res) {
+  const set = typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : [];
+  if (!set.length) return;
+  const mapa = new Map(session.cookies.map((c) => [c.split('=')[0], c]));
+  for (const c of set) {
+    const par = c.split(';')[0];
+    mapa.set(par.split('=')[0], par);
+  }
+  session.cookies = [...mapa.values()];
+}
+
+// Al renovar el token se conservan las cookies: el token es del ERP, la cookie
+// de paso es del WAF y vale para toda la sesión TCP/IP.
+const reiniciarToken = () => { session = { token: null, cookies: session.cookies, prefix: null }; };
 
 // Reemplaza {{USER}}, {{PASS}} y {{PASS_MD5}} en cualquier string del cuerpo de login.
 const fill = (v) => {
@@ -50,9 +122,12 @@ async function login() {
   if (l.body && '__PEGAR_AQUI__' in l.body) {
     throw new Error('Falta completar login.body en erp-config.json (ver README, paso 2)');
   }
+  const headers = cabecerasBase();
+  if (session.cookies.length) headers.Cookie = session.cookies.join('; ');
+
   const res = await fetch(LOGIN_URL, {
     method: l.method || 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    headers,
     body: JSON.stringify(fill(l.body)),
   });
   const text = await res.text();
@@ -60,8 +135,10 @@ async function login() {
   try {
     json = JSON.parse(text);
   } catch {
+    revisarWAF(res.status, text, null);
     throw new Error(`Login: la respuesta no es JSON (HTTP ${res.status})`);
   }
+  revisarWAF(res.status, text, json);
   const token = buscarToken(json, l.tokenPath);
   if (!res.ok || !token) {
     // Solo nombres de campos y el mensaje del ERP: nunca valores sensibles.
@@ -69,8 +146,9 @@ async function login() {
     const msg = typeof json?.message === 'string' ? ` Mensaje del ERP: ${json.message.slice(0, 120)}.` : '';
     throw new Error(`Login fallido (HTTP ${res.status}). Campos de la respuesta: ${campos}.${msg}`);
   }
-  const setCookies = typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : [];
-  session = { token, cookies: setCookies.map((c) => c.split(';')[0]), prefix: null };
+  session.token = token;
+  session.prefix = null;
+  guardarCookies(res);
 }
 
 // Acciones de lectura que no empiezan con "get" (verificadas en el ERP).
@@ -107,11 +185,7 @@ async function peticion(destino, accion, dataForm, extra) {
 
     // Primero con el prefijo configurado (Bearer); si el ERP lo rechaza, prueba el token sin prefijo.
     const prefix = session.prefix ?? (cfg.login.authHeaderPrefix ?? 'Bearer ');
-    const headers = {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      Authorization: prefix + session.token,
-    };
+    const headers = { ...cabecerasBase(), Authorization: prefix + session.token };
     if (session.cookies.length) headers.Cookie = session.cookies.join('; ');
 
     const res = await fetch(BASE_URL, {
@@ -126,6 +200,10 @@ async function peticion(destino, accion, dataForm, extra) {
     } catch {
       /* se maneja abajo */
     }
+    guardarCookies(res);
+
+    // Un bloqueo del WAF corta aquí: no es autenticación y reintentarlo empeora el bloqueo.
+    revisarWAF(res.status, text, json);
 
     const authFail =
       res.status === 401 ||
@@ -140,7 +218,8 @@ async function peticion(destino, accion, dataForm, extra) {
         continue;
       }
       if (fallos <= 2) {
-        session = { token: null, cookies: [], prefix: null }; // login nuevo
+        await espera(500 * fallos); // sin ráfagas: el hosting cuenta la frecuencia
+        reiniciarToken(); // login nuevo, conservando la cookie de paso del WAF
         continue;
       }
       throw new Error('No autorizado: revisar usuario y permisos del ERP');
