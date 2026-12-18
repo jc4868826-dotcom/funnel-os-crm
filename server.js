@@ -26,7 +26,7 @@ if(!fsSync.existsSync(DATA))fsSync.mkdirSync(DATA,{recursive:true});
   if(pub&&priv){webpush.setVapidDetails('mailto:admin@rmgautos.cl',pub,priv);console.log('[PUSH] VAPID OK');}
   else{console.warn('[PUSH] Sin VAPID keys — push desactivado');}
 })();
-const _PUSH_FILE=require('path').join(__dirname,'data','push_subs.json');
+const _PUSH_FILE=require('path').join(DATA,'push_subs.json');
 let _pushSubs={};
 try{_pushSubs=JSON.parse(require('fs').readFileSync(_PUSH_FILE,'utf8'));}catch(_){}
 async function _saveSubs(){try{require('fs').writeFileSync(_PUSH_FILE,JSON.stringify(_pushSubs));}catch(_){}}
@@ -38,11 +38,16 @@ async function sendWebPush(tenant,username,payload){
   }
   if(dead.length){_pushSubs[key]=subs.filter(s=>!dead.includes(s.endpoint));await _saveSubs();}
 }
-async function notifyTenantPush(tenant,leads){
+async function notifyTenantPush(tenant,leads,leadActual){
   try{
-    const unreads=(leads||[]).filter(l=>l.unread);
-    if(!unreads.length)return;
-    const last=unreads[unreads.length-1];
+    // dic-2026 FIX: antes se tomaba unreads[unreads.length-1]. Como los leads se insertan con
+    // unshift(), el array queda del mas nuevo al mas viejo y ese indice era el lead no leido MAS
+    // ANTIGUO. Resultado: cada mensaje entrante de cualquier cliente disparaba un push repitiendo
+    // siempre el mismo lead muerto (Juanka, jun-2026). Ahora se notifica el lead que recibio el
+    // mensaje y los no leidos en estado final no cuentan.
+    const unreads=(leads||[]).filter(l=>l&&l.unread&&!FINAL_ST.has(l.status));
+    const last=leadActual||unreads[0];
+    if(!last)return;
     const msg=(last.chatHistory||[]).filter(m=>m.role==='user').slice(-1)[0];
     const payload={title:'RMG CRM — '+last.name,body:msg?msg.content.slice(0,80):'Nuevo mensaje',count:unreads.length,leadId:last.id};
     
@@ -3143,7 +3148,7 @@ app.post('/webhook',async(req,res)=>{
             const _k=_fr[tenant].findIndex(l=>l.id===_leadAct.id);
             if(_k!==-1) _fr[tenant][_k]=_leadAct; else _fr[tenant].unshift(_leadAct);
             await write(F.leads,_fr);
-            try{await notifyTenantPush(tenant,_fr[tenant]||[]);}catch(_){}
+            try{await notifyTenantPush(tenant,_fr[tenant]||[],_leadAct);}catch(_){}
           }
         }catch(eDeb){console.error('[DEBOUNCE-ERR]',eDeb.message);}
         finally{
@@ -3159,7 +3164,7 @@ app.post('/webhook',async(req,res)=>{
     }
     // Bot pausado — solo guardar
     ld[tenant][idx].lastInteraction=new Date().toISOString();ld[tenant][idx].alertLevel=calcAlert(ld[tenant][idx]);
-    await write(F.leads,ld);try{await notifyTenantPush(tenant,ld[tenant]||[]);}catch(_){}
+    await write(F.leads,ld);try{await notifyTenantPush(tenant,ld[tenant]||[],ld[tenant][idx]);}catch(_){}
   }catch(e){console.error('Webhook:',e);}
 });
 
