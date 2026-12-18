@@ -4148,6 +4148,17 @@ document.getElementById('nlBg')?.addEventListener('click', function(e){
   .sb .who { color: #94a3b8 !important; }
   .sb nav button { color: #cbd5e1 !important; border-radius: 8px !important; }
   .sb nav button:hover { background: #1e293b !important; color: #ffffff !important; }
+  /* dic-2026: los botones de sub-mundo llevan fondo claro inline, pero el color !important
+     de arriba los pintaba gris claro: quedaban ilegibles. Se les devuelve texto oscuro. */
+  .sb nav button#navCA { color: #14532d !important; }
+  .sb nav button#navEG { color: #4c1d95 !important; }
+  .sb nav button#navCompras { color: #7c2d12 !important; }
+  .sb nav button#navRmgParts { color: #78350f !important; }
+  .sb nav button#navConect { color: #075985 !important; }
+  .sb nav button#navCA:hover, .sb nav button#navEG:hover, .sb nav button#navCompras:hover,
+  .sb nav button#navRmgParts:hover, .sb nav button#navConect:hover,
+  .sb nav button#navCA.active, .sb nav button#navEG.active, .sb nav button#navCompras.active,
+  .sb nav button#navRmgParts.active, .sb nav button#navConect.active { color: #ffffff !important; }
   .sb nav button.active { 
     background: #2563eb !important; 
     color: #ffffff !important; 
