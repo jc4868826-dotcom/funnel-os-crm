@@ -145,14 +145,26 @@ async function marcela(tenant, history, msg, notes, assignedName, leadSource, is
     // palabras ya acordadas para ese negocio (ver RMG_PARTS_KEYWORDS_RE). En cualquier otro caso, jamás
     // debe mencionar lubricantes/RMG Parts de forma ambigua.
     const esOrigenRmgParts = leadSource === 'RMG Parts';
+    // El saludo enlatado de Meta no dice nada: se reemplaza por su equivalente en espanol para
+    // que el modelo no responda en ingles ni intente interpretarlo como una consulta concreta.
+    if (typeof msg === 'string' && SALUDO_ENLATADO_META_RE.test(msg)) {
+      console.log('[BOT] Saludo enlatado de Meta normalizado a espanol.');
+      msg = SALUDO_ENLATADO_ES;
+    }
     const esMensajeRmgParts = typeof msg === 'string' && RMG_PARTS_KEYWORDS_RE.test(msg);
     // Antes solo miraba leadSource — si el lead llegó por otro canal (ej. Meta Ads) y luego se marcó
     // como isCompraRmg (flujo de retoma/tasación), esta condición fallaba y Cata volvía a responder
     // como vendedora de autos en vez de seguir en modo compradora, confundiendo al vendedor del vehículo.
     const esCompraRmg = leadSource === 'Compra Directa' || leadSource === 'Compramos tu Auto' || leadSource === 'Compramos tu auto' || isCompraRmg === true;
+    // dic-2026: RMG Conect es un servicio de busqueda, no una venta de patio. Sin esta rama el
+    // lead caia en la Cata vendedora, que le ofrecia el stock en vez de tomar el encargo.
+    const esConectRmg = leadSource === 'RMG Conect';
     if (esCompraRmg && botRaw?.compras_rmg?.systemPrompt) {
       baseSysPrompt = botRaw.compras_rmg.systemPrompt;
       console.log('[BOT] Modo COMPRADORA activado (origen:', leadSource, isCompraRmg ? '/ isCompraRmg' : '', ')');
+    } else if (esConectRmg && botRaw?.conect_rmg?.systemPrompt) {
+      baseSysPrompt = botRaw.conect_rmg.systemPrompt;
+      console.log('[BOT] Modo CONECT activado (origen:', leadSource, ')');
     } else if ((esOrigenRmgParts || esMensajeRmgParts) && botRaw?.rmg_parts?.systemPrompt) {
       baseSysPrompt = botRaw.rmg_parts.systemPrompt;
       console.log('[BOT] Modo RMG PARTS activado (origen:', leadSource, esMensajeRmgParts ? '/ keyword en mensaje' : '', ')');
@@ -1858,6 +1870,11 @@ app.put('/api/config',auth('admin'),async(req,res)=>{const u={...await tRead(F.c
 const CANALES_DEFAULT=['WhatsApp','Chileautos','Yapo','MercadoLibre','Meta Ads','RMG Parts','Referido','Llamada','Duty','Otro'];
 // Cuenta publicitaria RMG Parts (lubricantes industriales Vistony) — sin ID de cuenta en el payload de WhatsApp,
 // se detecta por palabras del anuncio/mensaje. Ampliar esta lista si cambian los anuncios.
+// dic-2026: en un carrusel CTX, Meta descarta el ?text= por tarjeta y rellena WhatsApp con su
+// propio saludo, en ingles. El cliente lo manda tal cual y el modelo tiende a seguir ese idioma.
+// Se neutraliza antes de construir el prompt: el contenido es nulo, solo arrastra idioma.
+const SALUDO_ENLATADO_META_RE = /^\s*(hello|hi|hey)[!.,\s]*(can i get more info(rmation)? on this|i'?m interested in (this|your)[\w\s]*|more info(rmation)?)?[?!.\s]*$/i;
+const SALUDO_ENLATADO_ES = 'Hola, quiero informacion sobre esto.';
 const RMG_PARTS_KEYWORDS_RE = /vistony|\bopex\b|caja(s)?\s*reductora|rodamient|gr[uú]a(s)?|dossier\s*t[ée]cnico|parada\s*de\s*m[aá]quina|rmg\s*parts|lubricante\s*industrial/i;
 // dic-2026: anuncios de compra de autos en Meta, por ad_id. El titular ya no es el unico
 // criterio de enrutamiento: si el lead viene de uno de estos anuncios es Compra Directa si o si.
@@ -3134,6 +3151,13 @@ app.post('/webhook',async(req,res)=>{
             _handoffPilar = true;
             p.reply = p.reply.split('[[PILAR]]').join('').replace(/\n{3,}/g, '\n\n').trim();
           }
+          // dic-2026: espejo del handoff de compras para RMG Conect. Cata cierra el encargo con
+          // la marca [[LUISA]]; se limpia del texto y el bot queda silenciado para ese lead.
+          let _handoffLuisa = false;
+          if (p && typeof p.reply === 'string' && p.reply.indexOf('[[LUISA]]') !== -1) {
+            _handoffLuisa = true;
+            p.reply = p.reply.split('[[LUISA]]').join('').replace(/\n{3,}/g, '\n\n').trim();
+          }
           if(p.schedule_detected&&p.schedule_text){ldF[tenant][idxF].notes=(ldF[tenant][idxF].notes||[]);ldF[tenant][idxF].notes.push({content:'🚨 CITA AGENDADA POR IA: '+p.schedule_text,author:'Sistema',ts:Date.now()});ldF[tenant][idxF].intentSignal='BLUE';ldF[tenant][idxF].nextAction={text:'📞 Llamar al cliente: '+p.schedule_text,date:new Date(Date.now()+60000).toISOString(),createdAt:new Date().toISOString(),delegateToIA:false,iaCompleted:false};}
           let _isEnd=false;
           if(!p.reply||p.reply.trim()===''){ldF[tenant][idxF].notes=(ldF[tenant][idxF].notes||[]);ldF[tenant][idxF].notes.push({content:'🤫 IA detectó fin de conversación.',author:'Sistema',ts:Date.now()});_isEnd=true;}
@@ -3149,6 +3173,17 @@ app.post('/webhook',async(req,res)=>{
             try {
               const _cmp = await getComprasAssignee(tenant);
               alertStaff(tenant,_cmp,'\ud83d\udecd Lead listo para tasar','\ud83d\udecd '+ldF[tenant][idxF].name+' entrego los datos de su auto. Contactalo ahora.');
+            } catch(_) {}
+          }
+          if (_handoffLuisa) {
+            ldF[tenant][idxF].botActive = false;
+            ldF[tenant][idxF].unread = true;
+            ldF[tenant][idxF].intentSignal = 'BLUE';
+            ldF[tenant][idxF].notes = (ldF[tenant][idxF].notes || []);
+            ldF[tenant][idxF].notes.push({content:'\ud83e\udd1d Cata tomo el encargo de busqueda. Bot silenciado: el lead espera a Luisa.',author:'Sistema',ts:Date.now()});
+            try {
+              const _cnt = await getConectAssignee(tenant);
+              alertStaff(tenant,_cnt,'\ud83d\udd0e Encargo Conect listo','\ud83d\udd0e '+ldF[tenant][idxF].name+' entrego uso, presupuesto y plazo. Contactalo ahora.');
             } catch(_) {}
           }
           ldF[tenant][idxF].lastInteraction=new Date().toISOString();ldF[tenant][idxF].alertLevel=calcAlert(ldF[tenant][idxF]);
@@ -3460,6 +3495,9 @@ const CITA_ESTADOS=new Set(['agendada','confirmada','llego','proceso','cerrada',
 const CITA_LABEL={agendada:'Agendada',confirmada:'Confirmada',llego:'Llego a sucursal',proceso:'En negociacion',cerrada:'Venta cerrada',falla:'No asistio',reagendada:'Reagendada'};
 const CITA_ST_ABIERTOS=new Set(['Nuevo','En Proceso','Contactado','Calificado','Seguimiento','Agendado']);
 function esLeadCompra(l){return l.isCompraRmg===true||l.source==='Compramos tu Auto'||l.source==='Compra Directa';}
+// dic-2026: los encargos de RMG Conect son un submundo propio. Igual que los de compra,
+// no entran al rotativo de ventas: su duena es Luisa (Lzapata), que esta en NO_ROTAR.
+function esLeadConect(l){return l.isConect===true||l.source==='RMG Conect';}
 // Dia calendario de Santiago (no del proceso, que en Render corre en UTC).
 function santiagoDiaStr(offsetDias){
   const d=new Date(Date.now()+(offsetDias||0)*86400000);
@@ -4424,7 +4462,7 @@ setInterval(async () => {
           // devuelve rol 'vendedor', asi que reasignar un lead de compra se lo quitaba a la
           // tasadora y lo mandaba al rotativo de ventas. Un lead de compra permanece siempre
           // con quien lo tenga asignado; el SLA de reasignacion solo corre para ventas.
-          if (l.status === 'Nuevo' && !l.reasignado30 && minsSinAtencion >= 30 && !esLeadCompra(l)) {
+          if (l.status === 'Nuevo' && !l.reasignado30 && minsSinAtencion >= 30 && !esLeadCompra(l) && !esLeadConect(l)) {
               l.reasignado30 = true; changed = true;
               const nextObj = await rrNext(t, l.assignedTo);
               if (nextObj && nextObj.username !== l.assignedTo) {
