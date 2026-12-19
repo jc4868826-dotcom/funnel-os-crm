@@ -3169,7 +3169,7 @@ app.post('/webhook',async(req,res)=>{
             ldF[tenant][idxF].unread = true;
             ldF[tenant][idxF].intentSignal = 'BLUE';
             ldF[tenant][idxF].notes = (ldF[tenant][idxF].notes || []);
-            ldF[tenant][idxF].notes.push({content:'\ud83e\udd1d Cata tomo los datos del vehiculo. Bot silenciado: el lead espera a la compradora.',author:'Sistema',ts:Date.now()});
+            ldF[tenant][idxF].notes.push({content:'\ud83e\udd1d Cata tomo los datos del vehiculo. Bot silenciado: el lead espera a la compradora.',author:'IA \u00b7 Cata',ts:Date.now()});
             try {
               const _cmp = await getComprasAssignee(tenant);
               alertStaff(tenant,_cmp,'\ud83d\udecd Lead listo para tasar','\ud83d\udecd '+ldF[tenant][idxF].name+' entrego los datos de su auto. Contactalo ahora.');
@@ -3180,7 +3180,7 @@ app.post('/webhook',async(req,res)=>{
             ldF[tenant][idxF].unread = true;
             ldF[tenant][idxF].intentSignal = 'BLUE';
             ldF[tenant][idxF].notes = (ldF[tenant][idxF].notes || []);
-            ldF[tenant][idxF].notes.push({content:'\ud83e\udd1d Cata tomo el encargo de busqueda. Bot silenciado: el lead espera a Luisa.',author:'Sistema',ts:Date.now()});
+            ldF[tenant][idxF].notes.push({content:'\ud83e\udd1d Cata tomo el encargo de busqueda. Bot silenciado: el lead espera a Luisa.',author:'IA \u00b7 Cata',ts:Date.now()});
             try {
               const _cnt = await getConectAssignee(tenant);
               alertStaff(tenant,_cnt,'\ud83d\udd0e Encargo Conect listo','\ud83d\udd0e '+ldF[tenant][idxF].name+' entrego uso, presupuesto y plazo. Contactalo ahora.');
@@ -3195,8 +3195,10 @@ app.post('/webhook',async(req,res)=>{
               const _d = extraerDatosVehiculo(_lc.chatHistory);
               if (Object.keys(_d).length) {
                 _lc.tradeIn = _lc.tradeIn || { status: 'Pendiente' };
+                // dic-2026: se anota cual campo llena la IA para poder registrarlo en la bitacora.
+                const _camposIA = [];
                 ['make','model','year','km','plate'].forEach(k=>{
-                  if(_d[k] && !_lc.tradeIn[k]) _lc.tradeIn[k] = _d[k];
+                  if(_d[k] && !_lc.tradeIn[k]) { _lc.tradeIn[k] = _d[k]; _camposIA.push(k); }
                 });
                 const _ti = _lc.tradeIn;
                 const _resumen = [ [_ti.make,_ti.model].filter(Boolean).join(' '), _ti.year,
@@ -3204,6 +3206,18 @@ app.post('/webhook',async(req,res)=>{
                                  .filter(Boolean).join(' \u00b7 ');
                 if (_resumen && (!_lc.interest || _lc.interest === 'Vehiculo a tasar' || _lc.interest === 'Veh\u00edculo a tasar')) {
                   _lc.interest = _resumen;
+                }
+                // dic-2026: traza en la bitacora. Sin esto la IA escribe en la ficha de retoma
+                // y en el historial no queda quien lo hizo ni con que datos.
+                if (_camposIA.length) {
+                  const _ETIQ = { make:'marca', model:'modelo', year:'a\u00f1o', km:'km', plate:'patente' };
+                  const _detalle = _camposIA.map(function(k){ return _ETIQ[k] + ' ' + _lc.tradeIn[k]; }).join(' \u00b7 ');
+                  _lc.notes = Array.isArray(_lc.notes) ? _lc.notes : [];
+                  _lc.notes.push({
+                    content: 'Datos capturados en el chat: ' + _detalle + '. Escritos en la ficha de retoma.',
+                    author: 'IA \u00b7 Cata',
+                    ts: Date.now()
+                  });
                 }
               }
             }
