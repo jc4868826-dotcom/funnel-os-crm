@@ -1769,7 +1769,7 @@ async function ejecutarAnalisisIA(){
 <div class="bitc">
 <div class="bitt" id="mBitTipo"><button class="bittb on" data-t="Llamada" onclick="tipoBitacora(this)">Llamada</button><button class="bittb" data-t="WhatsApp" onclick="tipoBitacora(this)">WhatsApp</button><button class="bittb" data-t="Visita" onclick="tipoBitacora(this)">Visita</button><button class="bittb" data-t="Nota" onclick="tipoBitacora(this)">Nota</button></div>
 <textarea id="mNt" placeholder="Qué pasó en esta interacción..."></textarea>
-<div style="display:flex;gap:7px;margin-top:7px;align-items:center"><input type="text" id="mNtNext" placeholder="Próximo paso (opcional)" style="flex:1;padding:7px 10px;background:var(--p);border:1px solid var(--bd);color:var(--tx);border-radius:8px;font-size:11.5px;font-family:inherit"><button type="button" onclick="registrarBitacora()" style="background:var(--tx);color:#fff;border:none;padding:8px 16px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">Registrar</button></div>
+<div style="display:flex;gap:7px;margin-top:7px;align-items:center"><input type="text" id="mNtNext" placeholder="Próximo paso (opcional)" style="flex:1;padding:7px 10px;background:var(--p);border:1px solid var(--bd);color:var(--tx);border-radius:8px;font-size:11.5px;font-family:inherit"><label id="mBitSilW" style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--tm);white-space:nowrap;cursor:pointer" title="Marca el lead como Contactado y silencia a Cata"><input type="checkbox" id="mBitSil" checked style="margin:0">Atendido</label><button type="button" onclick="registrarBitacora()" style="background:var(--tx);color:#fff;border:none;padding:8px 16px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">Registrar</button></div>
 </div>
 </div>
 <div class="ca2">
@@ -3559,7 +3559,16 @@ async function registrarBitacora(){
   if(!txt){toast('Escribe qué pasó',true);return;}
   var nota=t+' · '+txt+(nx?('\nPróximo paso: '+nx):'');
   try{
-    await api('PATCH','/api/leads/'+S.mid,{note:nota});
+    var payload={note:nota};
+    // Llamada, WhatsApp y Visita son contacto real; Nota es solo anotar.
+    var _esContacto=(t==='Llamada'||t==='WhatsApp'||t==='Visita');
+    var _sil=document.getElementById('mBitSil');
+    if(_esContacto&&(!_sil||_sil.checked)){
+      var _l=(S.leads||[]).find(function(x){return x.id===S.mid;});
+      if(_l&&_l.status==='Nuevo')payload.status='Contactado';
+      payload.botActive=false;
+    }
+    await api('PATCH','/api/leads/'+S.mid,payload);
     $('mNt').value='';if(document.getElementById('mNtNext'))document.getElementById('mNtNext').value='';
     toast('Registrado ✓');await refresh();renderModal();
   }catch(e){toast(e.message,true);}
