@@ -1005,11 +1005,13 @@ function extraerDeFormularioNativo(obj) {
 
 // Cuentas que NUNCA entran al rotativo aunque tengan rol 'vendedor' (gerencia / compras / RMG Parts).
 // También se puede excluir a cualquiera poniendo noRotar:true en su usuario.
-// dic-2026 (JC): el rotativo de ventas son solo Carlos (Cfracachan) y Daniela Brito
-// (Dbrito). 'Lzapata' es vendedora de otra linea interna de negocio y 'Dnarvaez'
-// quedo fuera del rotativo de autos: ninguna de las dos recibe leads de venta, ni
-// en la asignacion inicial ni en la reasignacion por SLA de 30 min (ambas usan rrNext).
-const NO_ROTAR = new Set(['rmgparts', 'comprador', 'gerente', 'Lzapata', 'Dnarvaez']);
+// dic-2026 (JC, 21-dic): Luisa Zapata (Lzapata) vuelve al rotativo de ventas como una
+// vendedora mas: rotativo = Cfracachan + Dbrito + Lzapata, 1 lead cada uno (las tres con
+// role 'vendedor', sin ponderacion JR). Aplica a la asignacion inicial y a la reasignacion
+// por SLA de 30 min (ambas usan rrNext). 'Dnarvaez' sigue fuera del rotativo de autos.
+// Los leads de RMG Conect NO cambian: van por CONECT_ASSIGNEE (asignacion fija a Lzapata,
+// independiente de este Set) y el SLA de 30 min los excluye con !esLeadConect(l).
+const NO_ROTAR = new Set(['rmgparts', 'comprador', 'gerente', 'Dnarvaez']);
 // Perfil "Vendedor JR": mismo rol funcional que un vendedor, pero en el rotativo
 // recibe 1 lead cada 2 vueltas (ponderacion 2x1). Ver rrSecuencia().
 const ROL_JR = 'vendedor_jr';
@@ -1665,7 +1667,7 @@ app.patch('/api/leads/:id',auth(),async(req,res)=>{
   const leads=await tRead(F.leads,req.tenant);const idx=leads.findIndex(x=>x.id==req.params.id);
   if(idx===-1)return res.status(404).json({error:'No encontrado'});
   if(req.user.role==='vendedor'&&leads[idx].assignedTo!==req.user.username)return res.status(403).json({error:'Sin permisos'});if(req.user.role==='tasador'&&!(leads[idx].source==='Compramos tu Auto'||leads[idx].source==='Compra Directa'||leads[idx].isCompraRmg===true)&&leads[idx].assignedTo!==req.user.username)return res.status(403).json({error:'Sin permisos'});
-  const ALLOWED=['status','interest','name','phone','botActive','nextAction','pastActions','source','lastClientTs','lastInteraction','createdAt','abandonReason'];if(req.user.role==='admin'||req.user.role==='supervisor')ALLOWED.push('assignedTo','isCompraRmg','isRmgParts');
+  const ALLOWED=['status','interest','name','phone','botActive','nextAction','pastActions','source','lastClientTs','lastInteraction','createdAt','abandonReason'];if(req.user.role==='admin'||req.user.role==='supervisor')ALLOWED.push('assignedTo','isCompraRmg','isRmgParts','isConect');
   // Borrado individual via patch status '_delete_'
   if(req.body.status==='_delete_'){
     const before=leads.length;
