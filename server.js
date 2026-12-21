@@ -342,8 +342,14 @@ async function marcela(tenant, history, msg, notes, assignedName, leadSource, is
     return { reply: 'Dame un segundito, estoy validando la info en el sistema...', intent_signal: 'NONE' };
   }
 }
-const F={users:path.join(DATA,'users.json'),leads:path.join(DATA,'leads.json'),config:path.join(DATA,'config.json'),bot:path.join(__dirname,'bot.json'),inventory:path.join(DATA,'inventory.json'),rr:path.join(DATA,'rr.json'),spend:path.join(DATA,'spend.json')};
+const F={users:path.join(DATA,'users.json'),leads:path.join(DATA,'leads.json'),config:path.join(DATA,'config.json'),bot:path.join(__dirname,'bot.json'),inventory:path.join(DATA,'inventory.json'),rr:path.join(DATA,'rr.json'),spend:path.join(DATA,'spend.json'),prospeccion:path.join(DATA,'prospeccion.json')};
 const TENANTS=['demo_automotora','demo_clinica'];
+// dic-2026: Prospeccion es la antesala del lead. Por ahora solo RMG.
+const PROSPECCION_TENANTS=['demo_automotora'];
+const prospOn=t=>PROSPECCION_TENANTS.includes(t);
+const INTERESES_PROSP=['vender','consignar','comprar','permuta','buscar','no_interesado'];
+const ESTADOS_PROSP=['sin_contactar','contactado','no_contesta','rellamar','descartado'];
+const solodig=s=>String(s==null?'':s).replace(/\D/g,'');
 const sessions=new Map();
 const chatSessions=new Map();
 // ── DEBOUNCE: acumula mensajes del mismo número por 5s antes de responder ──
@@ -2118,6 +2124,196 @@ app.post('/api/leads/inbound', async (req, res) => {
 });
 
 // ── ENDPOINT: Crear lead manual desde el frontend ────────────────────────
+
+// ── Prospeccion — antesala del lead (dic-2026) ─────────────
+// El registro vive en prospeccion.json y no toca leads.json hasta que un ejecutivo
+// lo convierte. Asi la analitica por canal y el SLA siguen midiendo solo leads reales.
+function prospGuard(req,res){
+  if(!prospOn(req.tenant)){res.status(404).json({error:'Modulo no habilitado para este tenant'});return false;}
+  return true;
+}
+function prospVisible(p,user){
+  if(user.role==='admin'||user.role==='supervisor')return true;
+  return !p.ejecutivo||p.ejecutivo===user.username;
+}
+function prospListo(p){
+  // Regla JC: contactado + al menos un interes marcado.
+  return p.estado==='contactado' && Array.isArray(p.interes) && p.interes.length>0;
+}
+
+app.get('/api/prospeccion',auth(),async(req,res)=>{
+  if(!prospGuard(req,res))return;
+  const all=await tRead(F.prospeccion,req.tenant);
+  let out=all.filter(p=>prospVisible(p,req.user));
+  if(req.query.estado)out=out.filter(p=>p.estado===req.query.estado);
+  if(req.query.ejecutivo)out=out.filter(p=>p.ejecutivo===req.query.ejecutivo);
+  if(req.query.portal)out=out.filter(p=>p.portal===req.query.portal);
+  if(req.query.pendientes==='1')out=out.filter(p=>!p.leadId&&p.estado!=='descartado');
+  res.json(out);
+});
+
+// Carga masiva desde la planilla nocturna. Deduplica por telefono contra prospeccion
+// y contra leads: el mismo dueno aparece en los dos portales y en dias distintos.
+app.post('/api/prospeccion/import',auth('admin','supervisor'),async(req,res)=>{
+  if(!prospGuard(req,res))return;
+  const filas=Array.isArray(req.body&&req.body.filas)?req.body.filas:null;
+  if(!filas)return res.status(400).json({error:'Falta filas[]'});
+  const prosp=await tRead(F.prospeccion,req.tenant);
+  const leads=await tRead(F.leads,req.tenant);
+  const vistos=new Set();
+  prosp.forEach(p=>{if(p.telefono)vistos.add(solodig(p.telefono));});
+  leads.forEach(l=>{if(l.phone)vistos.add(solodig(l.phone));});
+  let nuevos=0,dup=0,sinTel=0;
+  const ts=new Date().toISOString();
+  filas.forEach(f=>{
+    const tel=solodig(f.telefono||f.Telefono||f['Teléfono']);
+    if(!tel){sinTel++;return;}
+    if(vistos.has(tel)){dup++;return;}
+    vistos.add(tel);
+    prosp.unshift({
+      id:'P'+Date.now()+'_'+Math.random().toString(36).slice(2,7),
+      avisoId:f.avisoId||f['ID aviso']||'',
+      portal:f.portal||f.Portal||'',
+      vehiculo:f.vehiculo||f['Vehículo']||f.Vehiculo||'',
+      precioPublicado:Number(solodig(f.precio||f.Precio))||0,
+      anno:Number(f.anno||f['Año']||f.Anno)||0,
+      km:Number(solodig(f.km||f.Km))||0,
+      comuna:f.comuna||f.Comuna||'',
+      telefono:tel,
+      linkAviso:f.linkAviso||f.Aviso||f.link||'',
+      capturadoEl:f.capturadoEl||ts,
+      importadoEl:ts,
+      estado:'sin_contactar',
+      ejecutivo:null,
+      interes:[],
+      precioPretendido:null,
+      bitacora:[],
+      nextAction:null,
+      leadId:null
+    });
+    nuevos++;
+  });
+  await tWrite(F.prospeccion,req.tenant,prosp);
+  console.log('[PROSPECCION] import: '+nuevos+' nuevos, '+dup+' duplicados, '+sinTel+' sin telefono');
+  res.json({ok:true,nuevos:nuevos,duplicados:dup,sinTelefono:sinTel,total:prosp.length});
+});
+
+app.post('/api/prospeccion/:id/tomar',auth(),async(req,res)=>{
+  if(!prospGuard(req,res))return;
+  const prosp=await tRead(F.prospeccion,req.tenant);
+  const i=prosp.findIndex(p=>p.id===req.params.id);
+  if(i===-1)return res.status(404).json({error:'No encontrado'});
+  if(prosp[i].ejecutivo&&prosp[i].ejecutivo!==req.user.username&&req.user.role!=='admin')
+    return res.status(409).json({error:'Ya lo tomo '+prosp[i].ejecutivo});
+  prosp[i].ejecutivo=req.user.username;
+  prosp[i].tomadoEl=new Date().toISOString();
+  await tWrite(F.prospeccion,req.tenant,prosp);
+  res.json(prosp[i]);
+});
+
+app.patch('/api/prospeccion/:id',auth(),async(req,res)=>{
+  if(!prospGuard(req,res))return;
+  const prosp=await tRead(F.prospeccion,req.tenant);
+  const i=prosp.findIndex(p=>p.id===req.params.id);
+  if(i===-1)return res.status(404).json({error:'No encontrado'});
+  if(!prospVisible(prosp[i],req.user))return res.status(403).json({error:'Sin permisos'});
+  const b=req.body||{};
+  if(b.estado!==undefined){
+    if(!ESTADOS_PROSP.includes(b.estado))return res.status(400).json({error:'Estado invalido'});
+    prosp[i].estado=b.estado;
+  }
+  if(b.interes!==undefined){
+    if(!Array.isArray(b.interes))return res.status(400).json({error:'interes debe ser array'});
+    const malo=b.interes.find(x=>!INTERESES_PROSP.includes(x));
+    if(malo)return res.status(400).json({error:'Interes invalido: '+malo});
+    prosp[i].interes=b.interes;
+  }
+  if(b.precioPretendido!==undefined)prosp[i].precioPretendido=Number(solodig(b.precioPretendido))||null;
+  if(b.nextAction!==undefined)prosp[i].nextAction=b.nextAction;
+  if(b.vehiculo!==undefined)prosp[i].vehiculo=b.vehiculo;
+  if(b.nombre!==undefined)prosp[i].nombre=b.nombre;
+  prosp[i].actualizadoEl=new Date().toISOString();
+  await tWrite(F.prospeccion,req.tenant,prosp);
+  res.json(prosp[i]);
+});
+
+app.post('/api/prospeccion/:id/bitacora',auth(),async(req,res)=>{
+  if(!prospGuard(req,res))return;
+  const {resultado,nota}=req.body||{};
+  if(!resultado)return res.status(400).json({error:'Falta resultado'});
+  const prosp=await tRead(F.prospeccion,req.tenant);
+  const i=prosp.findIndex(p=>p.id===req.params.id);
+  if(i===-1)return res.status(404).json({error:'No encontrado'});
+  if(!prospVisible(prosp[i],req.user))return res.status(403).json({error:'Sin permisos'});
+  prosp[i].bitacora=prosp[i].bitacora||[];
+  prosp[i].bitacora.push({resultado:resultado,nota:nota||'',autor:req.user.username,ts:Date.now()});
+  if(!prosp[i].ejecutivo)prosp[i].ejecutivo=req.user.username;
+  prosp[i].actualizadoEl=new Date().toISOString();
+  await tWrite(F.prospeccion,req.tenant,prosp);
+  res.json(prosp[i]);
+});
+
+// Convertir en lead. El lead queda con el ejecutivo que lo trabajo: quien hizo la
+// llamada en frio se queda con el caso, no vuelve al rotativo.
+app.post('/api/prospeccion/:id/convertir',auth(),async(req,res)=>{
+  if(!prospGuard(req,res))return;
+  const prosp=await tRead(F.prospeccion,req.tenant);
+  const i=prosp.findIndex(p=>p.id===req.params.id);
+  if(i===-1)return res.status(404).json({error:'No encontrado'});
+  const p=prosp[i];
+  if(!prospVisible(p,req.user))return res.status(403).json({error:'Sin permisos'});
+  if(p.leadId)return res.status(409).json({error:'Ya fue convertido (lead '+p.leadId+')'});
+  if(!prospListo(p))return res.status(400).json({error:'Falta contactarlo y marcar al menos un interes'});
+  const leads=await tRead(F.leads,req.tenant);
+  const tel=solodig(p.telefono);
+  const ya=leads.find(l=>l.phone&&solodig(l.phone).includes(tel));
+  if(ya)return res.status(409).json({error:'Ya existe un lead con ese telefono (id '+ya.id+')'});
+  const n=new Date().toISOString();
+  const quiereVender=p.interes.includes('vender')||p.interes.includes('consignar');
+  const notas=[{content:'Lead creado desde Prospeccion. Aviso '+(p.portal||'')+' '+(p.avisoId||'')+'. Publicado en $'+(p.precioPublicado||0)+(p.precioPretendido?', pide $'+p.precioPretendido:'')+'.',author:'Sistema',ts:Date.now()}];
+  (p.bitacora||[]).forEach(b=>notas.push({content:'[Prospeccion] '+b.resultado+(b.nota?': '+b.nota:''),author:b.autor,ts:b.ts}));
+  const lead={
+    id:Date.now(),
+    name:p.nombre||(p.vehiculo||'Prospecto')+' — '+(p.comuna||''),
+    phone:p.telefono,
+    source:'Prospección',
+    interest:(p.vehiculo||'')+(p.anno?' '+p.anno:''),
+    status:'Nuevo',
+    botActive:false,
+    isCompraRmg:quiereVender,
+    alertLevel:'none',intentSignal:'NONE',unread:true,
+    assignedTo:p.ejecutivo||req.user.username,
+    lastInteraction:n,lastClientTs:n,createdAt:n,
+    notes:notas,chatHistory:[],media:[],pastActions:[],
+    nextAction:p.nextAction||null,
+    prospeccionId:p.id,
+    prospeccionInteres:p.interes,
+    prospeccionPrecioPretendido:p.precioPretendido||null,
+    prospeccionLinkAviso:p.linkAviso||''
+  };
+  leads.unshift(lead);
+  await tWrite(F.leads,req.tenant,leads);
+  prosp[i].leadId=lead.id;
+  prosp[i].convertidoEl=n;
+  await tWrite(F.prospeccion,req.tenant,prosp);
+  try{
+    const team=await tRead(F.users,req.tenant);
+    const v=(team||[]).find(u=>u.username===lead.assignedTo);
+    alertStaff(req.tenant,v,'🔔 Lead desde Prospeccion','🔔 '+lead.name+' paso de prospeccion a lead y quedo contigo.');
+  }catch(_){}
+  console.log('[PROSPECCION] convertido '+p.id+' -> lead '+lead.id+' ('+lead.assignedTo+')');
+  res.json({ok:true,leadId:lead.id});
+});
+
+app.get('/api/prospeccion/resumen',auth(),async(req,res)=>{
+  if(!prospGuard(req,res))return;
+  const all=await tRead(F.prospeccion,req.tenant);
+  const r={total:all.length,convertidos:0,sinTelefono:0};
+  ESTADOS_PROSP.forEach(e=>r[e]=0);
+  all.forEach(p=>{if(p.leadId)r.convertidos++;if(r[p.estado]!==undefined)r[p.estado]++;});
+  res.json(r);
+});
+
 app.post('/api/leads/manual', auth('admin','vendedor','supervisor','tasador'),async (req, res) => {
   try {
     const tenant = req.tenant || 'demo_automotora';
