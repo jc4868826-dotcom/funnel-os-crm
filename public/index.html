@@ -923,6 +923,13 @@ async function ejecutarAnalisisIA(){
   </select>
   <label style="font-size:12px;color:#334155;display:flex;align-items:center;gap:5px"><input type="checkbox" id="prospFMios" onchange="renderProspeccion()"> Solo los míos</label>
   <input id="prospBuscar" oninput="renderProspeccion()" placeholder="Buscar vehículo, comuna o teléfono" style="padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;font-family:inherit;font-size:12px;min-width:230px">
+  <select id="prospFMarca" onchange="renderProspeccion()" style="padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;font-family:inherit;font-size:12px"><option value="">Todas las marcas</option></select>
+  <input id="prospFModelo" oninput="renderProspeccion()" placeholder="Modelo" style="padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;font-family:inherit;font-size:12px;width:120px">
+  <input id="prospFAnnoMin" type="number" inputmode="numeric" oninput="renderProspeccion()" placeholder="Año desde" style="padding:6px 8px;border-radius:8px;border:1px solid #cbd5e1;font-family:inherit;font-size:12px;width:92px">
+  <input id="prospFAnnoMax" type="number" inputmode="numeric" oninput="renderProspeccion()" placeholder="Año hasta" style="padding:6px 8px;border-radius:8px;border:1px solid #cbd5e1;font-family:inherit;font-size:12px;width:92px">
+  <input id="prospFPrecioMin" oninput="renderProspeccion()" placeholder="Precio desde" style="padding:6px 8px;border-radius:8px;border:1px solid #cbd5e1;font-family:inherit;font-size:12px;width:108px">
+  <input id="prospFPrecioMax" oninput="renderProspeccion()" placeholder="Precio hasta" style="padding:6px 8px;border-radius:8px;border:1px solid #cbd5e1;font-family:inherit;font-size:12px;width:108px">
+  <button onclick="prospLimpiarFiltros()" style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit">Limpiar</button>
   <button onclick="prospAbrirImport()" style="margin-left:auto;background:linear-gradient(135deg,#0B1F3A,#0F7AE5);color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">↑ Cargar planilla</button>
 </div>
 <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
@@ -5723,6 +5730,38 @@ var PROSP_TAB='activos';   // sub-pestana abierta: 'activos' | 'abortados'
 var PROSP_SEL={};          // ids tildados, por sub-pestana
 
 function prospMiles(n){n=Number(n)||0;return n?'$'+n.toLocaleString('es-CL'):'—';}
+// Los portales no mandan marca y modelo por separado: salen del string 'vehiculo'.
+// Estas marcas son de dos palabras y hay que respetarlas enteras.
+var PROSP_MARCAS2=['great wall','land rover','alfa romeo','aston martin','mercedes benz','range rover','dfsk cargo'];
+function prospMarca(p){
+  var v=String(p.vehiculo||'').trim(); if(!v)return '';
+  var pal=v.split(/\s+/);
+  var dos=(pal[0]+' '+(pal[1]||'')).toLowerCase();
+  if(PROSP_MARCAS2.indexOf(dos)!==-1)return (pal[0]+' '+pal[1]);
+  return pal[0];
+}
+function prospModelo(p){
+  var v=String(p.vehiculo||'').trim(); var m=prospMarca(p);
+  return v.slice(m.length).trim();
+}
+function prospNum(v){ v=String(v==null?'':v).replace(/[^0-9]/g,''); return v?Number(v):null; }
+function prospLlenarMarcas(){
+  var sel=document.getElementById('prospFMarca'); if(!sel)return;
+  var prev=sel.value, cuenta={};
+  PROSP.forEach(function(p){ var m=prospMarca(p); if(m)cuenta[m]=(cuenta[m]||0)+1; });
+  var marcas=Object.keys(cuenta).sort(function(a,b){return a.localeCompare(b,'es');});
+  sel.innerHTML='<option value="">Todas las marcas</option>'+marcas.map(function(m){
+    return '<option value="'+m+'">'+m+' ('+cuenta[m]+')</option>';
+  }).join('');
+  if(prev && marcas.indexOf(prev)!==-1)sel.value=prev;
+}
+function prospLimpiarFiltros(){
+  ['prospFEstado','prospFPortal','prospBuscar','prospFMarca','prospFModelo','prospFAnnoMin','prospFAnnoMax','prospFPrecioMin','prospFPrecioMax'].forEach(function(id){
+    var el=document.getElementById(id); if(el)el.value='';
+  });
+  var mi=document.getElementById('prospFMios'); if(mi)mi.checked=false;
+  renderProspeccion();
+}
 function prospListo(p){return p.estado==='contactado'&&Array.isArray(p.interes)&&p.interes.length>0;}
 
 async function cargarProspeccion(){
@@ -5732,6 +5771,7 @@ async function cargarProspeccion(){
     var box=document.getElementById('prospResumen');
     var chip=function(t,v,c){return '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 12px;font-size:11.5px"><span style="color:#64748b">'+t+'</span> <b style="color:'+c+'">'+v+'</b></div>';};
     box.innerHTML=chip('Total',r.total,'#0f172a')+chip('Sin contactar',r.sin_contactar,'#64748b')+chip('Contactados',r.contactado,'#059669')+chip('Rellamar',r.rellamar,'#0F7AE5')+chip('Convertidos a lead',r.convertidos,'#0B1F3A');
+    prospLlenarMarcas();
     renderProspeccion();
   }catch(e){document.getElementById('prospTabla').innerHTML='<div style="padding:20px;color:#dc2626">No se pudo cargar: '+e.message+'</div>';}
 }
@@ -5741,6 +5781,12 @@ function renderProspeccion(){
   var fp=document.getElementById('prospFPortal').value;
   var mios=document.getElementById('prospFMios').checked;
   var q=(document.getElementById('prospBuscar').value||'').toLowerCase();
+  var fma=(document.getElementById('prospFMarca')||{}).value||'';
+  var fmo=((document.getElementById('prospFModelo')||{}).value||'').toLowerCase().trim();
+  var aMin=prospNum((document.getElementById('prospFAnnoMin')||{}).value);
+  var aMax=prospNum((document.getElementById('prospFAnnoMax')||{}).value);
+  var pMin=prospNum((document.getElementById('prospFPrecioMin')||{}).value);
+  var pMax=prospNum((document.getElementById('prospFPrecioMax')||{}).value);
   var yo=(S.user&&S.user.username)||'';
   var _abort=function(p){return p.estado==='abortado';};
   var _nAct=0,_nAbo=0;
@@ -5752,6 +5798,14 @@ function renderProspeccion(){
     if(fe&&p.estado!==fe)return false;
     if(fp&&p.portal!==fp)return false;
     if(mios&&p.ejecutivo!==yo)return false;
+    if(fma&&prospMarca(p)!==fma)return false;
+    if(fmo&&prospModelo(p).toLowerCase().indexOf(fmo)===-1)return false;
+    var _a=Number(p.anno)||0;
+    if(aMin&&_a<aMin)return false;
+    if(aMax&&_a>aMax)return false;
+    var _pr=Number(p.precioPublicado)||0;
+    if(pMin&&_pr<pMin)return false;
+    if(pMax&&(!_pr||_pr>pMax))return false;
     if(q){var s=((p.vehiculo||'')+' '+(p.comuna||'')+' '+(p.telefono||'')).toLowerCase();if(s.indexOf(q)===-1)return false;}
     return true;
   });
@@ -5776,6 +5830,7 @@ function renderProspeccion(){
       +'<td style="padding:8px;color:#0F7AE5">abrir ›</td></tr>';
   });
   h+='</tbody></table>';
+  h='<div style="font-size:11.5px;color:#64748b;margin-bottom:6px">'+rows.length+' resultado'+(rows.length!==1?'s':'')+'</div>'+h;
   if(rows.length>400)h+='<div style="padding:10px;color:#64748b;font-size:11.5px">Mostrando 400 de '+rows.length+'. Filtra para ver el resto.</div>';
   document.getElementById('prospTabla').innerHTML=h;
   prospSyncSel();
