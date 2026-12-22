@@ -2154,12 +2154,12 @@ app.get('/api/prospeccion',auth(),async(req,res)=>{
 
 // Carga masiva desde la planilla nocturna. Deduplica por telefono contra prospeccion
 // y contra leads: el mismo dueno aparece en los dos portales y en dias distintos.
-app.post('/api/prospeccion/import',auth('admin','supervisor'),async(req,res)=>{
-  if(!prospGuard(req,res))return;
-  const filas=Array.isArray(req.body&&req.body.filas)?req.body.filas:null;
-  if(!filas)return res.status(400).json({error:'Falta filas[]'});
-  const prosp=await tRead(F.prospeccion,req.tenant);
-  const leads=await tRead(F.leads,req.tenant);
+// Importacion compartida: la usa la carga manual (con sesion) y la nocturna (con llave).
+// Deduplica por telefono contra prospeccion y contra leads, porque el mismo dueno aparece
+// en los dos portales y en dias distintos.
+async function prospIngestar(tenant,filas,origen){
+  const prosp=await tRead(F.prospeccion,tenant);
+  const leads=await tRead(F.leads,tenant);
   const vistos=new Set();
   prosp.forEach(p=>{if(p.telefono)vistos.add(solodig(p.telefono));});
   leads.forEach(l=>{if(l.phone)vistos.add(solodig(l.phone));});
@@ -2193,9 +2193,38 @@ app.post('/api/prospeccion/import',auth('admin','supervisor'),async(req,res)=>{
     });
     nuevos++;
   });
-  await tWrite(F.prospeccion,req.tenant,prosp);
-  console.log('[PROSPECCION] import: '+nuevos+' nuevos, '+dup+' duplicados, '+sinTel+' sin telefono');
-  res.json({ok:true,nuevos:nuevos,duplicados:dup,sinTelefono:sinTel,total:prosp.length});
+  await tWrite(F.prospeccion,tenant,prosp);
+  console.log('[PROSPECCION] '+(origen||'import')+': '+nuevos+' nuevos, '+dup+' duplicados, '+sinTel+' sin telefono (tenant '+tenant+')');
+  return {ok:true,nuevos:nuevos,duplicados:dup,sinTelefono:sinTel,total:prosp.length};
+}
+
+// Entrada automatica de la extraccion nocturna. Sin sesion: se autentica con una llave
+// de Render. Si PROSPECCION_KEY no esta configurada el endpoint queda cerrado, para que
+// un despliegue a medias no lo deje abierto a cualquiera.
+app.post('/api/prospeccion/ingest',async(req,res)=>{
+  const clave=(process.env.PROSPECCION_KEY||'').trim();
+  if(!clave){console.warn('[PROSPECCION] ingest rechazado: falta PROSPECCION_KEY');return res.status(503).json({error:'Ingesta no configurada'});}
+  if((req.header('X-Prospeccion-Key')||'')!==clave){console.warn('[PROSPECCION] ingest con llave invalida');return res.status(401).json({error:'Llave invalida'});}
+  const tenant=(req.body&&req.body.tenant)||'demo_automotora';
+  if(!prospOn(tenant))return res.status(400).json({error:'Tenant sin prospeccion'});
+  const filas=Array.isArray(req.body&&req.body.filas)?req.body.filas:null;
+  if(!filas)return res.status(400).json({error:'Falta filas[]'});
+  if(filas.length>2000)return res.status(413).json({error:'Maximo 2000 filas por llamada'});
+  try{
+    const r=await prospIngestar(tenant,filas,'ingest');
+    res.json(r);
+  }catch(e){
+    console.error('[PROSPECCION] ingest fallo:',e.message);
+    res.status(500).json({error:e.message});
+  }
+});
+
+app.post('/api/prospeccion/import',auth('admin','supervisor'),async(req,res)=>{
+  if(!prospGuard(req,res))return;
+  const filas=Array.isArray(req.body&&req.body.filas)?req.body.filas:null;
+  if(!filas)return res.status(400).json({error:'Falta filas[]'});
+  const r=await prospIngestar(req.tenant,filas,'import manual');
+  res.json(r);
 });
 
 app.post('/api/prospeccion/:id/tomar',auth(),async(req,res)=>{
