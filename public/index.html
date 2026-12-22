@@ -769,6 +769,7 @@ async function ejecutarAnalisisIA(){
   <button id="btnBulkDelete" onclick="bulkDelete()" style="display:none;background:var(--bd2);color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer;margin-right:10px">🗑 Borrar Seleccionados</button>
   <button id="btnMoveToCompras" onclick="moveToComprasRmg()" style="display:none;background:#d97706;color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer;margin-right:10px">🚗 Mover a Compras RMG</button>
   <button id="btnMoveToRmgParts" onclick="moveToRmgParts()" style="display:none;background:#b45309;color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer;margin-right:10px">🛢 Trasladar a RMG Parts</button>
+<button id="btnMoveToConsig" onclick="moveToConsignacion()" style="display:none;background:#0d9488;color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer;margin-right:10px">🤝 Mover a Consignación</button>
 <button id="btnMoveToConect" onclick="moveToConect()" style="display:none;background:#0369a1;color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer;margin-right:10px">🔎 Trasladar a RMG Conect</button>
 <button id="btnExportChats" onclick="exportChatsCsv()" style="background:#10b981;color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer;margin-right:10px">📥 Exportar a CSV</button>
 <button id="btnExportLeadsXlsx" onclick="exportLeadsExcel()" style="background:#1d6f42;color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer;margin-right:10px">📊 Descargar Leads (Excel)</button>
@@ -946,7 +947,11 @@ async function ejecutarAnalisisIA(){
 </div>
 <section id="view-compras" class="view">
 <div class="st" style="color:#d97706; margin-bottom: 4px;">🛍 Sub-mundo: Compras RMG</div>
-<div style="font-size:13px;color:var(--tm);margin-bottom:14px">Entorno aislado exclusivo para la gerencia de adquisición de vehículos.</div>
+<div style="font-size:13px;color:var(--tm);margin-bottom:12px">Entorno aislado exclusivo para la gerencia de adquisición de vehículos.</div>
+<div id="comprasSubmundos" style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+  <button id="subCompra" onclick="switchComprasSub('compra')" style="background:#d97706;color:#fff;border:none;border-radius:999px;padding:7px 16px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit">🛒 Compra directa <span id="subCountCompra" style="background:rgba(255,255,255,.25);border-radius:999px;padding:1px 7px;margin-left:5px">0</span></button>
+  <button id="subConsig" onclick="switchComprasSub('consignacion')" style="background:var(--p2);color:var(--tm);border:1px solid var(--bd);border-radius:999px;padding:7px 16px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit">🤝 Consignación <span id="subCountConsig" style="background:rgba(0,0,0,.08);border-radius:999px;padding:1px 7px;margin-left:5px">0</span></button>
+</div>
 <div style="display:flex; align-items:center; gap:16px; margin-bottom:15px; border-bottom: 2px solid var(--bd);">
     <button class="mtab" style="color:#d97706; padding:8px 4px; background:none; border:none; border-bottom:2px solid #d97706; cursor:pointer; font-weight:600; font-size:13px;" onclick="switchComprasTab('leads', this)">📋 Lista de Leads</button>
     <button class="mtab" style="color:var(--tm); padding:8px 4px; background:none; border:none; border-bottom:2px solid transparent; cursor:pointer; font-weight:600; font-size:13px;" onclick="switchComprasTab('pipeline', this)">🗂 Pipeline Kanban</button>
@@ -2083,8 +2088,8 @@ function renderDashVendedor(){if(!S.vendKpi)return;const k=S.vendKpi;const scF=$
 function isAdminOrSup(){return S.user?.role==='admin'||S.user?.role==='supervisor';}
 function renderAll(){const isA=S.user?.role==='admin';const isAorSup2=isA||S.user?.role==='supervisor';if(isA)renderDash();else renderDashVendedor();renderLeads();renderRmgParts();renderChileautos();renderEsperaGeneral();renderKanban(); if(typeof renderComprasFull === "function") renderComprasFull();if(typeof renderConectFull === "function") renderConectFull();renderCalendar();if(isAorSup2){renderAnalytics();renderTeam();}if(S.mid&&$('mbg').classList.contains('show'))refreshModalSilent();if(S.slaOpen)renderSlaPanel(S.slaOpen);if(S.funOpen)renderFunPanel(S.funOpen);try{checkNotifications();}catch(e){}}
 
-function normLeads(){const FC=['Compra Directa','Compramos tu Auto','Compramos tu auto','Compra Directa '];return(S.leads||[]).filter(l=>l.isCompraRmg!==true&&l.isRmgParts!==true&&l.isConect!==true&&(l.source||'').trim()!=='RMG Conect'&&!FC.includes((l.source||'').trim()));}
-function _excluirComprasYParts(arr){const FC=['Compra Directa','Compramos tu Auto','Compramos tu auto','Compra Directa '];return(arr||[]).filter(l=>l.isCompraRmg!==true&&l.isRmgParts!==true&&l.isConect!==true&&(l.source||'').trim()!=='RMG Conect'&&!FC.includes((l.source||'').trim()));}
+function normLeads(){const FC=['Compra Directa','Compramos tu Auto','Compramos tu auto','Compra Directa '];return(S.leads||[]).filter(l=>l.isCompraRmg!==true&&l.isRmgParts!==true&&l.isConect!==true&&(l.source||'').trim()!=='RMG Conect'&&l.isConsignacion!==true&&(l.source||'').trim()!=='Consignación'&&!FC.includes((l.source||'').trim()));}
+function _excluirComprasYParts(arr){const FC=['Compra Directa','Compramos tu Auto','Compramos tu auto','Compra Directa '];return(arr||[]).filter(l=>l.isCompraRmg!==true&&l.isRmgParts!==true&&l.isConect!==true&&(l.source||'').trim()!=='RMG Conect'&&l.isConsignacion!==true&&(l.source||'').trim()!=='Consignación'&&!FC.includes((l.source||'').trim()));}
 function funLeads(){return _excluirComprasYParts(S.leadsGestion);}
 // Solo cuenta notas escritas por un vendedor/humano real, no las que graba el sistema o la IA
 // (p.ej. "Sistema", "Bot", "Resumen IA" — mismo criterio usado en el resto de la app, ver notasVendedor).
@@ -4400,6 +4405,17 @@ async function moveToRmgParts() {
     refresh();
   } catch(e) { toast('Error: ' + e.message, true); }
 }
+async function moveToConsignacion() {
+  const checks = document.querySelectorAll('.blk-chk:checked');
+  const ids = Array.from(checks).map(c => Number(c.value));
+  if(!ids.length) return toast('Selecciona al menos un lead', true);
+  try {
+    await Promise.all(ids.map(id => api('PATCH', '/api/leads/' + id, {isConsignacion: true, source: 'Consignación'})));
+    toast('🤝 ' + ids.length + ' lead' + (ids.length !== 1 ? 's movidos' : ' movido') + ' a Consignación ✓');
+    if(window.selBulk) window.selBulk.clear();
+    refresh();
+  } catch(e) { toast('Error: ' + e.message, true); }
+}
 async function moveToConect() {
   const checks = document.querySelectorAll('.blk-chk:checked');
   const ids = Array.from(checks).map(c => Number(c.value));
@@ -4421,6 +4437,8 @@ setInterval(()=>{
   if(btnMRP) btnMRP.style.display = isAdmin ? 'inline-flex' : 'none';
   const btnMCN = document.getElementById('btnMoveToConect');
   if(btnMCN) btnMCN.style.display = isAdmin ? 'inline-flex' : 'none';
+  const btnMCG = document.getElementById('btnMoveToConsig');
+  if(btnMCG) btnMCG.style.display = isAdmin ? 'inline-flex' : 'none';
 }, 1000);
 </script>
 <script>
@@ -4878,8 +4896,14 @@ async function renderComprasFull() {
       const fresh = await api('GET', '/api/leads');
       if (Array.isArray(fresh)) allLeads = fresh;
     } catch(e) { /* usar S.leads como fallback */ }
-    const leads = _filtrarPorFechaVendedor(allLeads.filter(l => l.isCompraRmg === true || FUENTES_COMPRA_RMG.includes((l.source||'').trim())), S.filtrosCompras);
-    renderLeadsResumenBox('comprasResumenBox','_comprasResumenLeads',leads,'LEADS COMPRAS RMG EN EL PERÍODO');
+    const _univ = _filtrarPorFechaVendedor(allLeads.filter(l => l.isCompraRmg === true || l.isConsignacion === true || (l.source||'').trim() === 'Consignación' || FUENTES_COMPRA_RMG.includes((l.source||'').trim())), S.filtrosCompras);
+    // Submundo activo: 'compra' (compra directa) o 'consignacion'. Mismo pipe de estados para los dos.
+    const _sub = S.comprasSub || 'compra';
+    const _nConsig = _univ.filter(_esLeadConsignacion).length;
+    const _elCC = document.getElementById('subCountCompra'); if(_elCC) _elCC.textContent = (_univ.length - _nConsig);
+    const _elCG = document.getElementById('subCountConsig'); if(_elCG) _elCG.textContent = _nConsig;
+    const leads = _univ.filter(l => _sub === 'consignacion' ? _esLeadConsignacion(l) : !_esLeadConsignacion(l));
+    renderLeadsResumenBox('comprasResumenBox','_comprasResumenLeads',leads, _sub === 'consignacion' ? 'LEADS DE CONSIGNACIÓN EN EL PERÍODO' : 'LEADS COMPRAS RMG EN EL PERÍODO');
 
     const cl = document.getElementById('compras-leads-tbl');
     if(cl) {
@@ -4917,7 +4941,7 @@ let lh = `<div class="tr2 hd" style="${gc}"><div></div><div>Cliente</div><div>Te
                 <div style="font-size:11px;color:var(--tm);font-weight:${l.unread?'700':'400'}">${fMin(mAgo(l.lastInteraction))}</div>
                 <div><button class="bs" style="padding:2px 6px;font-size:10px">Abrir</button></div>
             </div>`;
-        }).join('') : '<div class="ke" style="padding:20px">No hay leads de compra registrados aún.</div>';
+        }).join('') : ('<div class="ke" style="padding:20px">' + (_sub === 'consignacion' ? 'No hay leads de consignación todavía.' : 'No hay leads de compra registrados aún.') + '</div>');
         cl.innerHTML = lh + lr;
     }
     const cont = document.getElementById('kbnCompras');
@@ -4983,6 +5007,15 @@ function _conectStageGlobal(status) {
 }
 
 function _esLeadConect(l){ return l && (l.isConect === true || (l.source||'').trim() === 'RMG Conect'); }
+function _esLeadConsignacion(l){ return l && (l.isConsignacion === true || (l.source||'').trim() === 'Consignación'); }
+function switchComprasSub(k){
+  S.comprasSub = k;
+  const a = document.getElementById('subCompra'), b = document.getElementById('subConsig');
+  const on = 'color:#fff;border:none', off = 'color:var(--tm);border:1px solid var(--bd)';
+  if(a) a.style.cssText = 'background:' + (k==='compra' ? '#d97706;'+on : 'var(--p2);'+off) + ';border-radius:999px;padding:7px 16px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit';
+  if(b) b.style.cssText = 'background:' + (k==='consignacion' ? '#0d9488;'+on : 'var(--p2);'+off) + ';border-radius:999px;padding:7px 16px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit';
+  if(typeof renderComprasFull === 'function') renderComprasFull();
+}
 
 async function renderConectFull() {
     const fbK = document.getElementById('conectFiltroBar');
@@ -5109,8 +5142,11 @@ function openNuevoProspectoCompras() {
         const btn = overlay.querySelector('#npc-save');
         btn.disabled = true; btn.textContent = '…';
         try {
-            await api('POST', '/api/leads/manual', { nombre, phone, canal: 'Compramos tu Auto', interes, nota: notaFinal, isCompraRmg: true });
-            toast('🚗 Prospecto creado en Compras RMG ✓');
+            const _esCons = (S.comprasSub === 'consignacion');
+            await api('POST', '/api/leads/manual', _esCons
+              ? { nombre, phone, canal: 'Consignación', interes, nota: notaFinal, isConsignacion: true }
+              : { nombre, phone, canal: 'Compramos tu Auto', interes, nota: notaFinal, isCompraRmg: true });
+            toast(_esCons ? '🤝 Prospecto creado en Consignación ✓' : '🚗 Prospecto creado en Compras RMG ✓');
             overlay.remove();
             if (typeof renderComprasFull === 'function') renderComprasFull();
         } catch(e) { toast(e.message || 'Error al crear', true); btn.disabled = false; btn.textContent = 'Crear Prospecto'; }

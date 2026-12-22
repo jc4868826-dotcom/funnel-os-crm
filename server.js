@@ -1505,7 +1505,7 @@ async function filterLeadsForUser(leads, user, tenant) {
     const me = users.find(u => u.username === user.username);
     const perms = me ? hydrateUser({...me}).permissions : defaultPermsForRole(user.role);
     return leads.filter(l => {
-      const esCompra = l.source === 'Compramos tu Auto' || l.source === 'Compra Directa' || l.isCompraRmg === true;
+      const esCompra = l.source === 'Compramos tu Auto' || l.source === 'Compra Directa' || l.isCompraRmg === true || l.isConsignacion === true || l.source === 'Consignación';
       if (esCompra) {
         if ((perms.compras || 0) === 0) return false;
         // El rol 'tasador' ve TODOS los leads de compra, estén o no asignados a su nombre —
@@ -1673,7 +1673,7 @@ app.patch('/api/leads/:id',auth(),async(req,res)=>{
   const leads=await tRead(F.leads,req.tenant);const idx=leads.findIndex(x=>x.id==req.params.id);
   if(idx===-1)return res.status(404).json({error:'No encontrado'});
   if(req.user.role==='vendedor'&&leads[idx].assignedTo!==req.user.username)return res.status(403).json({error:'Sin permisos'});if(req.user.role==='tasador'&&!(leads[idx].source==='Compramos tu Auto'||leads[idx].source==='Compra Directa'||leads[idx].isCompraRmg===true)&&leads[idx].assignedTo!==req.user.username)return res.status(403).json({error:'Sin permisos'});
-  const ALLOWED=['status','interest','name','phone','botActive','nextAction','pastActions','source','lastClientTs','lastInteraction','createdAt','abandonReason'];if(req.user.role==='admin'||req.user.role==='supervisor')ALLOWED.push('assignedTo','isCompraRmg','isRmgParts','isConect');
+  const ALLOWED=['status','interest','name','phone','botActive','nextAction','pastActions','source','lastClientTs','lastInteraction','createdAt','abandonReason'];if(req.user.role==='admin'||req.user.role==='supervisor')ALLOWED.push('assignedTo','isCompraRmg','isRmgParts','isConect','isConsignacion');
   // Borrado individual via patch status '_delete_'
   if(req.body.status==='_delete_'){
     const before=leads.length;
@@ -1697,7 +1697,13 @@ app.patch('/api/leads/:id',auth(),async(req,res)=>{
   patch.lastInteraction=now;
   patch.alertLevel='none';
 }
+  const _eraConsig=esLeadConsignacion(leads[idx]);
   Object.assign(leads[idx],patch);
+  if(!_eraConsig&&esLeadConsignacion(leads[idx])){
+    leads[idx].assignedTo=CONSIGNACION_ASSIGNEE;
+    leads[idx].notes=Array.isArray(leads[idx].notes)?leads[idx].notes:[];
+    leads[idx].notes.push({content:'🤝 Movido al submundo Consignación. Queda con Luisa.',author:req.user.name||req.user.username,ts:Date.now()});
+  }
   if(patch.lastInteraction===undefined) leads[idx].lastInteraction=new Date().toISOString();leads[idx].unread=false;leads[idx].alertLevel=calcAlert(leads[idx]);
   await tWrite(F.leads,req.tenant,leads);res.json(leads[idx]);
 });
@@ -2346,7 +2352,7 @@ app.get('/api/prospeccion/resumen',auth(),async(req,res)=>{
 app.post('/api/leads/manual', auth('admin','vendedor','supervisor','tasador'),async (req, res) => {
   try {
     const tenant = req.tenant || 'demo_automotora';
-    const { nombre, phone='Pendiente', canal='WhatsApp', asignado, interes='', nota='', status='Nuevo', isCompraRmg=false } = req.body;
+    const { nombre, phone='Pendiente', canal='WhatsApp', asignado, interes='', nota='', status='Nuevo', isCompraRmg=false, isConsignacion=false } = req.body;
     if (!nombre) return res.status(400).json({ error: 'Nombre obligatorio' });
     const n = new Date().toISOString();
     const leads = await tRead(F.leads, tenant);
@@ -2368,6 +2374,7 @@ app.post('/api/leads/manual', auth('admin','vendedor','supervisor','tasador'),as
       lastInteraction: n, lastClientTs: status === 'Nuevo' ? n : new Date().toISOString(), createdAt: n,
       notes: initNotes, chatHistory: [], media: [], pastActions: [], nextAction: { text: '📞 Llamar al cliente (Plantilla WA enviada)', date: new Date(Date.now() + 30 * 60000).toISOString(), createdAt: n, delegateToIA: false, iaCompleted: false },
       waSequence: { step: 1, lastSentAt: n, replied: false } };
+    if(isConsignacion===true||canal==='Consignación'){lead.isConsignacion=true;lead.assignedTo=CONSIGNACION_ASSIGNEE;}
     leads.unshift(lead);
     await tWrite(F.leads, tenant, leads);
     const token = (process.env.WA_TOKEN || '').trim(), phoneId = (process.env.WA_PHONE_ID || '').trim();
@@ -3739,6 +3746,10 @@ function esLeadCompra(l){return l.isCompraRmg===true||l.source==='Compramos tu A
 // dic-2026: los encargos de RMG Conect son un submundo propio. Igual que los de compra,
 // no entran al rotativo de ventas: su duena es Luisa (Lzapata), que esta en NO_ROTAR.
 function esLeadConect(l){return l.isConect===true||l.source==='RMG Conect';}
+// dic-2026: Consignacion es un submundo DENTRO de Compras RMG: mismo pipe de estados,
+// dueña unica Luisa (Lzapata). No entra al rotativo ni al SLA de 30 min.
+const CONSIGNACION_ASSIGNEE='Lzapata';
+function esLeadConsignacion(l){return l.isConsignacion===true||l.source==='Consignación';}
 // Dia calendario de Santiago (no del proceso, que en Render corre en UTC).
 function santiagoDiaStr(offsetDias){
   const d=new Date(Date.now()+(offsetDias||0)*86400000);
@@ -4703,7 +4714,7 @@ setInterval(async () => {
           // devuelve rol 'vendedor', asi que reasignar un lead de compra se lo quitaba a la
           // tasadora y lo mandaba al rotativo de ventas. Un lead de compra permanece siempre
           // con quien lo tenga asignado; el SLA de reasignacion solo corre para ventas.
-          if (l.status === 'Nuevo' && !l.reasignado30 && minsSinAtencion >= 30 && !esLeadCompra(l) && !esLeadConect(l)) {
+          if (l.status === 'Nuevo' && !l.reasignado30 && minsSinAtencion >= 30 && !esLeadCompra(l) && !esLeadConect(l) && !esLeadConsignacion(l)) {
               l.reasignado30 = true; changed = true;
               const nextObj = await rrNext(t, l.assignedTo);
               if (nextObj && nextObj.username !== l.assignedTo) {
