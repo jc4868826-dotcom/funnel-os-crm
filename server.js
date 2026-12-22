@@ -348,7 +348,8 @@ const TENANTS=['demo_automotora','demo_clinica'];
 const PROSPECCION_TENANTS=['demo_automotora'];
 const prospOn=t=>PROSPECCION_TENANTS.includes(t);
 const INTERESES_PROSP=['vender','consignar','comprar','permuta','buscar','no_interesado'];
-const ESTADOS_PROSP=['sin_contactar','contactado','no_contesta','rellamar','descartado'];
+// 'abortado': el prospecto no se trabaja ahora pero NO se borra — sirve para un proceso posterior.
+const ESTADOS_PROSP=['sin_contactar','contactado','no_contesta','rellamar','descartado','abortado'];
 const solodig=s=>String(s==null?'':s).replace(/\D/g,'');
 const sessions=new Map();
 const chatSessions=new Map();
@@ -2154,7 +2155,7 @@ app.get('/api/prospeccion',auth(),async(req,res)=>{
   if(req.query.estado)out=out.filter(p=>p.estado===req.query.estado);
   if(req.query.ejecutivo)out=out.filter(p=>p.ejecutivo===req.query.ejecutivo);
   if(req.query.portal)out=out.filter(p=>p.portal===req.query.portal);
-  if(req.query.pendientes==='1')out=out.filter(p=>!p.leadId&&p.estado!=='descartado');
+  if(req.query.pendientes==='1')out=out.filter(p=>!p.leadId&&p.estado!=='descartado'&&p.estado!=='abortado');
   res.json(out);
 });
 
@@ -2270,6 +2271,32 @@ app.patch('/api/prospeccion/:id',auth(),async(req,res)=>{
   prosp[i].actualizadoEl=new Date().toISOString();
   await tWrite(F.prospeccion,req.tenant,prosp);
   res.json(prosp[i]);
+});
+
+// Abortar en masa: manda los prospectos seleccionados a la sub-pestana Abortados.
+// No borra: deja traza en bitacora y es reversible con deshacer:true.
+app.post('/api/prospeccion/abortar',auth(),async(req,res)=>{
+  if(!prospGuard(req,res))return;
+  const {ids,deshacer,motivo}=req.body||{};
+  if(!Array.isArray(ids)||!ids.length)return res.status(400).json({error:'Faltan ids'});
+  const prosp=await tRead(F.prospeccion,req.tenant);
+  const destino=deshacer===true?'sin_contactar':'abortado';
+  let tocados=0,sinPermiso=0;
+  ids.forEach(id=>{
+    const i=prosp.findIndex(p=>p.id===id);
+    if(i===-1)return;
+    if(!prospVisible(prosp[i],req.user)){sinPermiso++;return;}
+    prosp[i].estado=destino;
+    prosp[i].bitacora=prosp[i].bitacora||[];
+    prosp[i].bitacora.push({resultado:destino==='abortado'?'Abortado':'Reactivado',nota:motivo||'',autor:req.user.username,ts:Date.now()});
+    if(destino==='abortado'){prosp[i].abortadoEl=new Date().toISOString();prosp[i].abortadoPor=req.user.username;}
+    else{delete prosp[i].abortadoEl;delete prosp[i].abortadoPor;}
+    prosp[i].actualizadoEl=new Date().toISOString();
+    tocados++;
+  });
+  await tWrite(F.prospeccion,req.tenant,prosp);
+  console.log('[PROSPECCION] '+destino+': '+tocados+' prospectos ('+req.user.username+')');
+  res.json({ok:true,tocados,sinPermiso,estado:destino});
 });
 
 app.post('/api/prospeccion/:id/bitacora',auth(),async(req,res)=>{

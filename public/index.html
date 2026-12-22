@@ -925,6 +925,14 @@ async function ejecutarAnalisisIA(){
   <input id="prospBuscar" oninput="renderProspeccion()" placeholder="Buscar vehículo, comuna o teléfono" style="padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;font-family:inherit;font-size:12px;min-width:230px">
   <button onclick="prospAbrirImport()" style="margin-left:auto;background:linear-gradient(135deg,#0B1F3A,#0F7AE5);color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">↑ Cargar planilla</button>
 </div>
+<div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
+  <button id="prospTabActivos" onclick="prospSwitchTab('activos')" style="background:#0B1F3A;color:#fff;border:none;border-radius:999px;padding:7px 16px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit">📞 Activos <span id="prospCntActivos" style="background:rgba(255,255,255,.25);border-radius:999px;padding:1px 7px;margin-left:5px">0</span></button>
+  <button id="prospTabAbortados" onclick="prospSwitchTab('abortados')" style="background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1;border-radius:999px;padding:7px 16px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit">🚫 Abortados <span id="prospCntAbortados" style="background:rgba(0,0,0,.08);border-radius:999px;padding:1px 7px;margin-left:5px">0</span></button>
+  <div id="prospAccionBar" style="margin-left:auto;display:none;align-items:center;gap:10px">
+    <span id="prospSelCount" style="font-size:12px;color:#475569"></span>
+    <button id="prospBtnAbortar" onclick="prospAbortarSel()" style="background:#b45309;color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">🚫 Abortar seleccionados</button>
+  </div>
+</div>
 <div id="prospTabla"></div>
 </section>
 <div id="prospModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:9000;align-items:center;justify-content:center">
@@ -5709,8 +5717,10 @@ function closeAuditPanel(){
    contactado + al menos un interes, que es la regla acordada con JC. */
 var PROSP=[];
 var PROSP_INTERESES={vender:'Nos vende su auto',consignar:'Consignar',comprar:'Comprar del patio',permuta:'Permuta',buscar:'Busca otro auto (Conect)',no_interesado:'No interesado'};
-var PROSP_ESTADOS={sin_contactar:'Sin contactar',contactado:'Contactado',no_contesta:'No contesta',rellamar:'Rellamar',descartado:'Descartado'};
-var PROSP_COLOR={sin_contactar:'#64748b',contactado:'#059669',no_contesta:'#d97706',rellamar:'#0F7AE5',descartado:'#94a3b8'};
+var PROSP_ESTADOS={sin_contactar:'Sin contactar',contactado:'Contactado',no_contesta:'No contesta',rellamar:'Rellamar',descartado:'Descartado',abortado:'Abortado'};
+var PROSP_COLOR={sin_contactar:'#64748b',contactado:'#059669',no_contesta:'#d97706',rellamar:'#0F7AE5',descartado:'#94a3b8',abortado:'#b45309'};
+var PROSP_TAB='activos';   // sub-pestana abierta: 'activos' | 'abortados'
+var PROSP_SEL={};          // ids tildados, por sub-pestana
 
 function prospMiles(n){n=Number(n)||0;return n?'$'+n.toLocaleString('es-CL'):'—';}
 function prospListo(p){return p.estado==='contactado'&&Array.isArray(p.interes)&&p.interes.length>0;}
@@ -5732,21 +5742,29 @@ function renderProspeccion(){
   var mios=document.getElementById('prospFMios').checked;
   var q=(document.getElementById('prospBuscar').value||'').toLowerCase();
   var yo=(S.user&&S.user.username)||'';
+  var _abort=function(p){return p.estado==='abortado';};
+  var _nAct=0,_nAbo=0;
+  PROSP.forEach(function(p){ if(_abort(p))_nAbo++; else _nAct++; });
+  var _ca=document.getElementById('prospCntActivos'); if(_ca)_ca.textContent=_nAct;
+  var _cb=document.getElementById('prospCntAbortados'); if(_cb)_cb.textContent=_nAbo;
   var rows=PROSP.filter(function(p){
+    if(PROSP_TAB==='abortados'){ if(!_abort(p))return false; } else if(_abort(p))return false;
     if(fe&&p.estado!==fe)return false;
     if(fp&&p.portal!==fp)return false;
     if(mios&&p.ejecutivo!==yo)return false;
     if(q){var s=((p.vehiculo||'')+' '+(p.comuna||'')+' '+(p.telefono||'')).toLowerCase();if(s.indexOf(q)===-1)return false;}
     return true;
   });
-  if(!rows.length){document.getElementById('prospTabla').innerHTML='<div style="padding:28px;text-align:center;color:#64748b;font-size:12.5px">No hay registros con esos filtros.</div>';return;}
+  if(!rows.length){document.getElementById('prospTabla').innerHTML='<div style="padding:28px;text-align:center;color:#64748b;font-size:12.5px">'+(PROSP_TAB==='abortados'?'No hay prospectos abortados.':'No hay registros con esos filtros.')+'</div>';prospSyncSel();return;}
   var h='<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="background:#f1f5f9;text-align:left">'
+   +'<th style="padding:8px;width:28px"><input type="checkbox" id="prospChkAll" onclick="prospTildarTodos(this.checked)" style="cursor:pointer"></th>'
    +'<th style="padding:8px">Vehículo</th><th style="padding:8px">Año</th><th style="padding:8px">Km</th><th style="padding:8px">Publicado</th>'
    +'<th style="padding:8px">Comuna</th><th style="padding:8px">Portal</th><th style="padding:8px">Estado</th><th style="padding:8px">Ejecutivo</th><th style="padding:8px"></th></tr></thead><tbody>';
   rows.slice(0,400).forEach(function(p){
     var badge='<span style="background:'+PROSP_COLOR[p.estado]+'22;color:'+PROSP_COLOR[p.estado]+';padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700">'+(PROSP_ESTADOS[p.estado]||p.estado)+'</span>';
     var lead=p.leadId?'<span style="color:#059669;font-weight:700">✓ Lead</span>':'';
     h+='<tr style="border-bottom:1px solid #e2e8f0;cursor:pointer" onclick="prospAbrir(\''+p.id+'\')">'
+      +'<td style="padding:8px" onclick="event.stopPropagation()"><input type="checkbox" class="prosp-chk" value="'+p.id+'" '+(PROSP_SEL[p.id]?'checked':'')+' onclick="prospTildar(\''+p.id+'\',this.checked)" style="cursor:pointer"></td>'
       +'<td style="padding:8px"><b>'+(p.vehiculo||'—')+'</b> '+lead+'</td>'
       +'<td style="padding:8px">'+(p.anno||'—')+'</td>'
       +'<td style="padding:8px">'+((p.km||0).toLocaleString('es-CL'))+'</td>'
@@ -5760,8 +5778,46 @@ function renderProspeccion(){
   h+='</tbody></table>';
   if(rows.length>400)h+='<div style="padding:10px;color:#64748b;font-size:11.5px">Mostrando 400 de '+rows.length+'. Filtra para ver el resto.</div>';
   document.getElementById('prospTabla').innerHTML=h;
+  prospSyncSel();
 }
 
+function prospSwitchTab(k){
+  PROSP_TAB=k; PROSP_SEL={};
+  var a=document.getElementById('prospTabActivos'), b=document.getElementById('prospTabAbortados');
+  var on='color:#fff;border:none', off='color:#64748b;border:1px solid #cbd5e1';
+  var base=';border-radius:999px;padding:7px 16px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit';
+  if(a)a.style.cssText='background:'+(k==='activos'?'#0B1F3A;'+on:'#f1f5f9;'+off)+base;
+  if(b)b.style.cssText='background:'+(k==='abortados'?'#b45309;'+on:'#f1f5f9;'+off)+base;
+  renderProspeccion();
+}
+function prospTildar(id,on){ if(on)PROSP_SEL[id]=true; else delete PROSP_SEL[id]; prospSyncSel(); }
+function prospTildarTodos(on){
+  document.querySelectorAll('.prosp-chk').forEach(function(c){ c.checked=on; if(on)PROSP_SEL[c.value]=true; else delete PROSP_SEL[c.value]; });
+  prospSyncSel();
+}
+function prospSyncSel(){
+  var ids=Object.keys(PROSP_SEL);
+  var bar=document.getElementById('prospAccionBar');
+  var cnt=document.getElementById('prospSelCount');
+  var btn=document.getElementById('prospBtnAbortar');
+  if(cnt)cnt.textContent=ids.length+' seleccionado'+(ids.length!==1?'s':'');
+  if(btn)btn.innerHTML=(PROSP_TAB==='abortados'?'↩ Reactivar seleccionados':'🚫 Abortar seleccionados');
+  if(btn)btn.style.background=(PROSP_TAB==='abortados'?'#0B1F3A':'#b45309');
+  if(bar)bar.style.display=ids.length?'flex':'none';
+}
+async function prospAbortarSel(){
+  var ids=Object.keys(PROSP_SEL);
+  if(!ids.length)return;
+  var deshacer=(PROSP_TAB==='abortados');
+  if(!deshacer && !confirm('Vas a abortar '+ids.length+' prospecto'+(ids.length!==1?'s':'')+'. No se borran: quedan en la sub-pestaña Abortados y se pueden reactivar.'))return;
+  try{
+    var r=await api('POST','/api/prospeccion/abortar',{ids:ids,deshacer:deshacer});
+    toast((deshacer?'↩ ':'🚫 ')+r.tocados+' prospecto'+(r.tocados!==1?'s':'')+(deshacer?' reactivados ✓':' abortados ✓'));
+    if(r.sinPermiso)toast(r.sinPermiso+' sin permiso, no se tocaron',true);
+    PROSP_SEL={};
+    await cargarProspeccion();
+  }catch(e){ toast('Error: '+e.message,true); }
+}
 function prospAbrir(id){
   var p=PROSP.find(function(x){return x.id===id;});if(!p)return;
   var yo=(S.user&&S.user.username)||'';
