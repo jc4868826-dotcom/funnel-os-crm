@@ -349,7 +349,7 @@ const PROSPECCION_TENANTS=['demo_automotora'];
 const prospOn=t=>PROSPECCION_TENANTS.includes(t);
 const INTERESES_PROSP=['vender','consignar','comprar','permuta','buscar','no_interesado'];
 // 'abortado': el prospecto no se trabaja ahora pero NO se borra — sirve para un proceso posterior.
-const ESTADOS_PROSP=['sin_contactar','contactado','no_contesta','rellamar','descartado','abortado'];
+const ESTADOS_PROSP=['sin_contactar','wsp_enviado','contactado','no_contesta','rellamar','descartado','abortado'];
 const solodig=s=>String(s==null?'':s).replace(/\D/g,'');
 const sessions=new Map();
 const chatSessions=new Map();
@@ -2309,6 +2309,26 @@ app.post('/api/prospeccion/:id/bitacora',auth(),async(req,res)=>{
   if(!prospVisible(prosp[i],req.user))return res.status(403).json({error:'Sin permisos'});
   prosp[i].bitacora=prosp[i].bitacora||[];
   prosp[i].bitacora.push({resultado:resultado,nota:nota||'',autor:req.user.username,ts:Date.now()});
+  if(!prosp[i].ejecutivo)prosp[i].ejecutivo=req.user.username;
+  prosp[i].actualizadoEl=new Date().toISOString();
+  await tWrite(F.prospeccion,req.tenant,prosp);
+  res.json(prosp[i]);
+});
+
+// Marca que se abrio WhatsApp con el mensaje listo para este prospecto.
+// Ojo: WhatsApp Web no deja enviar desde afuera, el ejecutivo aprieta enviar.
+// Por eso el estado es optimista y se puede devolver a mano desde la ficha.
+app.post('/api/prospeccion/:id/wsp',auth(),async(req,res)=>{
+  if(!prospGuard(req,res))return;
+  const prosp=await tRead(F.prospeccion,req.tenant);
+  const i=prosp.findIndex(p=>p.id===req.params.id);
+  if(i===-1)return res.status(404).json({error:'No encontrado'});
+  if(!prospVisible(prosp[i],req.user))return res.status(403).json({error:'Sin permisos'});
+  prosp[i].estado='wsp_enviado';
+  prosp[i].wspEnviadoEl=new Date().toISOString();
+  prosp[i].wspEnviadoPor=req.user.username;
+  prosp[i].bitacora=prosp[i].bitacora||[];
+  prosp[i].bitacora.push({resultado:'WhatsApp enviado',nota:'',autor:req.user.username,ts:Date.now()});
   if(!prosp[i].ejecutivo)prosp[i].ejecutivo=req.user.username;
   prosp[i].actualizadoEl=new Date().toISOString();
   await tWrite(F.prospeccion,req.tenant,prosp);

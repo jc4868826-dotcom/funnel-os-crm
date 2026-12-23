@@ -915,7 +915,7 @@ async function ejecutarAnalisisIA(){
 <div id="prospResumen" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"></div>
 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
   <select id="prospFEstado" onchange="renderProspeccion()" style="padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;font-family:inherit;font-size:12px">
-    <option value="">Todos los estados</option><option value="sin_contactar">Sin contactar</option><option value="contactado">Contactado</option>
+    <option value="">Todos los estados</option><option value="sin_contactar">Sin contactar</option><option value="wsp_enviado">WhatsApp enviado</option><option value="contactado">Contactado</option>
     <option value="no_contesta">No contesta</option><option value="rellamar">Rellamar</option><option value="descartado">Descartado</option>
   </select>
   <select id="prospFPortal" onchange="renderProspeccion()" style="padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;font-family:inherit;font-size:12px">
@@ -930,7 +930,8 @@ async function ejecutarAnalisisIA(){
   <input id="prospFPrecioMin" oninput="renderProspeccion()" placeholder="Precio desde" style="padding:6px 8px;border-radius:8px;border:1px solid #cbd5e1;font-family:inherit;font-size:12px;width:108px">
   <input id="prospFPrecioMax" oninput="renderProspeccion()" placeholder="Precio hasta" style="padding:6px 8px;border-radius:8px;border:1px solid #cbd5e1;font-family:inherit;font-size:12px;width:108px">
   <button onclick="prospLimpiarFiltros()" style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit">Limpiar</button>
-  <button onclick="prospAbrirImport()" style="margin-left:auto;background:linear-gradient(135deg,#0B1F3A,#0F7AE5);color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">↑ Cargar planilla</button>
+  <button id="prospBtnPlantilla" onclick="prospPlantillaAbrir()" style="display:none;margin-left:auto;background:#128C7E;color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">✎ Mensaje WhatsApp</button>
+  <button onclick="prospAbrirImport()" style="background:linear-gradient(135deg,#0B1F3A,#0F7AE5);color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">↑ Cargar planilla</button>
 </div>
 <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
   <button id="prospTabActivos" onclick="prospSwitchTab('activos')" style="background:#0B1F3A;color:#fff;border:none;border-radius:999px;padding:7px 16px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit">📞 Activos <span id="prospCntActivos" style="background:rgba(255,255,255,.25);border-radius:999px;padding:1px 7px;margin-left:5px">0</span></button>
@@ -5803,8 +5804,9 @@ function closeAuditPanel(){
    contactado + al menos un interes, que es la regla acordada con JC. */
 var PROSP=[];
 var PROSP_INTERESES={vender:'Nos vende su auto',consignar:'Consignar',comprar:'Comprar del patio',permuta:'Permuta',buscar:'Busca otro auto (Conect)',no_interesado:'No interesado'};
-var PROSP_ESTADOS={sin_contactar:'Sin contactar',contactado:'Contactado',no_contesta:'No contesta',rellamar:'Rellamar',descartado:'Descartado',abortado:'Abortado'};
-var PROSP_COLOR={sin_contactar:'#64748b',contactado:'#059669',no_contesta:'#d97706',rellamar:'#0F7AE5',descartado:'#94a3b8',abortado:'#b45309'};
+var PROSP_ESTADOS={sin_contactar:'Sin contactar',wsp_enviado:'WhatsApp enviado',contactado:'Contactado',no_contesta:'No contesta',rellamar:'Rellamar',descartado:'Descartado',abortado:'Abortado'};
+var PROSP_COLOR={sin_contactar:'#64748b',wsp_enviado:'#128C7E',contactado:'#059669',no_contesta:'#d97706',rellamar:'#0F7AE5',descartado:'#94a3b8',abortado:'#b45309'};
+var PROSP_WSP_DEFAULT='Hola! Vi tu {vehiculo} {anno} publicado en {portal}. Te escribo de RMG Autos: compramos autos de particulares y tambien recibimos en parte de pago. Sigue disponible? Cuanto estas pidiendo?';
 var PROSP_TAB='activos';   // sub-pestana abierta: 'activos' | 'abortados'
 var PROSP_SEL={};          // ids tildados, por sub-pestana
 
@@ -5849,7 +5851,8 @@ async function cargarProspeccion(){
     var r=await api('GET','/api/prospeccion/resumen');
     var box=document.getElementById('prospResumen');
     var chip=function(t,v,c){return '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 12px;font-size:11.5px"><span style="color:#64748b">'+t+'</span> <b style="color:'+c+'">'+v+'</b></div>';};
-    box.innerHTML=chip('Total',r.total,'#0f172a')+chip('Sin contactar',r.sin_contactar,'#64748b')+chip('Contactados',r.contactado,'#059669')+chip('Rellamar',r.rellamar,'#0F7AE5')+chip('Convertidos a lead',r.convertidos,'#0B1F3A');
+    box.innerHTML=chip('Total',r.total,'#0f172a')+chip('Sin contactar',r.sin_contactar,'#64748b')+chip('WhatsApp enviado',r.wsp_enviado||0,'#128C7E')+chip('Contactados',r.contactado,'#059669')+chip('Rellamar',r.rellamar,'#0F7AE5')+chip('Convertidos a lead',r.convertidos,'#0B1F3A');
+    var _bp=document.getElementById('prospBtnPlantilla'); if(_bp)_bp.style.display=(S.user&&S.user.role==='admin')?'':'none';
     prospLlenarMarcas();
     renderProspeccion();
   }catch(e){document.getElementById('prospTabla').innerHTML='<div style="padding:20px;color:#dc2626">No se pudo cargar: '+e.message+'</div>';}
@@ -5892,7 +5895,7 @@ function renderProspeccion(){
   var h='<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="background:#f1f5f9;text-align:left">'
    +'<th style="padding:8px;width:28px"><input type="checkbox" id="prospChkAll" onclick="prospTildarTodos(this.checked)" style="cursor:pointer"></th>'
    +'<th style="padding:8px">Vehículo</th><th style="padding:8px">Año</th><th style="padding:8px">Km</th><th style="padding:8px">Publicado</th>'
-   +'<th style="padding:8px">Comuna</th><th style="padding:8px">Portal</th><th style="padding:8px">Estado</th><th style="padding:8px">Ejecutivo</th><th style="padding:8px"></th></tr></thead><tbody>';
+   +'<th style="padding:8px">Comuna</th><th style="padding:8px">Portal</th><th style="padding:8px">Estado</th><th style="padding:8px">Ejecutivo</th><th style="padding:8px">WhatsApp</th><th style="padding:8px"></th></tr></thead><tbody>';
   rows.slice(0,400).forEach(function(p){
     var badge='<span style="background:'+PROSP_COLOR[p.estado]+'22;color:'+PROSP_COLOR[p.estado]+';padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700">'+(PROSP_ESTADOS[p.estado]||p.estado)+'</span>';
     var lead=p.leadId?'<span style="color:#059669;font-weight:700">✓ Lead</span>':'';
@@ -5906,6 +5909,7 @@ function renderProspeccion(){
       +'<td style="padding:8px">'+(p.portal||'—')+'</td>'
       +'<td style="padding:8px">'+badge+'</td>'
       +'<td style="padding:8px">'+(p.ejecutivo||'<span style="color:#94a3b8">libre</span>')+'</td>'
+      +'<td style="padding:8px" onclick="event.stopPropagation()">'+(p.telefono?'<button onclick="prospWsp(\''+p.id+'\')" title="Abre WhatsApp Web con el mensaje listo" style="background:#128C7E;color:#fff;border:none;border-radius:8px;padding:5px 11px;font-size:11.5px;font-weight:700;cursor:pointer;font-family:inherit">WhatsApp</button>':'<span style="color:#94a3b8">sin tel</span>')+'</td>'
       +'<td style="padding:8px;color:#0F7AE5">abrir ›</td></tr>';
   });
   h+='</tbody></table>';
@@ -5913,6 +5917,45 @@ function renderProspeccion(){
   if(rows.length>400)h+='<div style="padding:10px;color:#64748b;font-size:11.5px">Mostrando 400 de '+rows.length+'. Filtra para ver el resto.</div>';
   document.getElementById('prospTabla').innerHTML=h;
   prospSyncSel();
+}
+
+/* WhatsApp por fila (dic-2026) --------------------------------------
+   wa.me abre el chat con el texto ya escrito; WhatsApp no permite enviar
+   desde afuera, asi que el ejecutivo aprieta enviar. El estado wsp_enviado
+   es optimista y se devuelve a mano desde la ficha si se abrio por error.
+   El window.open va antes del await a proposito: si no, el navegador lo
+   toma como popup y lo bloquea. */
+function prospWspTxt(p){
+  var t=(S.config&&S.config.prospWspPlantilla)||PROSP_WSP_DEFAULT;
+  var rep={vehiculo:p.vehiculo||'',anno:p.anno||'',km:(p.km||0).toLocaleString('es-CL'),
+           comuna:p.comuna||'',portal:p.portal||'',precio:prospMiles(p.precioPublicado)};
+  return t.replace(/\{(\w+)\}/g,function(m,k){return rep[k]!==undefined?rep[k]:m;});
+}
+async function prospWsp(id){
+  var p=PROSP.find(function(x){return x.id===id;}); if(!p)return;
+  var tel=String(p.telefono||'').replace(/[^0-9]/g,'');
+  if(!tel){alert('Este prospecto no tiene telefono.');return;}
+  window.open('https://wa.me/'+tel+'?text='+encodeURIComponent(prospWspTxt(p)),'_blank');
+  try{ await api('POST','/api/prospeccion/'+id+'/wsp'); await cargarProspeccion(); }
+  catch(e){ toast('WhatsApp abierto, pero no se pudo marcar el estado: '+e.message,true); }
+}
+function prospPlantillaAbrir(){
+  var t=(S.config&&S.config.prospWspPlantilla)||PROSP_WSP_DEFAULT;
+  document.getElementById('prospModalBody').innerHTML=
+    '<div class="st">Mensaje de WhatsApp por defecto</div>'
+    +'<div style="font-size:11.5px;color:#64748b;margin:6px 0 10px">Variables: {vehiculo} {anno} {km} {comuna} {portal} {precio}. Se reemplazan con los datos de cada fila. El mensaje es el mismo para todo el equipo.</div>'
+    +'<textarea id="prospPlantillaTxt" style="width:100%;min-height:130px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;font-family:inherit;font-size:12.5px">'+esc(t)+'</textarea>'
+    +'<div style="display:flex;gap:8px;margin-top:12px">'
+    +'<button onclick="prospPlantillaGuardar()" style="background:#0B1F3A;color:#fff;border:none;border-radius:8px;padding:9px 16px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit">Guardar</button>'
+    +'<button onclick="document.getElementById(\'prospModal\').style.display=\'none\'" style="background:#e2e8f0;border:none;border-radius:8px;padding:9px 16px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit">Cancelar</button></div>';
+  document.getElementById('prospModal').style.display='flex';
+}
+async function prospPlantillaGuardar(){
+  var t=document.getElementById('prospPlantillaTxt').value;
+  try{ S.config=await api('PUT','/api/config',{prospWspPlantilla:t});
+       document.getElementById('prospModal').style.display='none';
+       toast('Mensaje guardado \u2713'); }
+  catch(e){ alert(e.message); }
 }
 
 function prospSwitchTab(k){
