@@ -983,6 +983,7 @@ async function ejecutarAnalisisIA(){
         <option value="">Todos los estados</option>
         <option value="Nueva Oferta">🆕 Nueva Oferta</option>
         <option value="Evaluando">🔎 Evaluando</option>
+        <option value="Agendado">📅 Agendado</option>
         <option value="Peritaje">🔧 Peritaje</option>
         <option value="Oferta Lanzada">💰 Oferta Lanzada</option>
         <option value="Negociando Compra">🤝 Negociando Compra</option>
@@ -4966,17 +4967,21 @@ function switchComprasTab(tab, btn) {
 }
 
 // Función global para mapear status interno → etapa pipeline compras
-function _comprasStageGlobal(status) {
+function _comprasStageGlobal(status, lead) {
     const s = (status || '').toLowerCase().trim();
-    if (s === 'nuevo') return 'Nueva Oferta';
-    if (['contactado','en proceso','calificado','agendado'].includes(s)) return 'Evaluando';
+    if (['abandonado','perdido','descartado'].includes(s)) return 'Descartado';
+    if (s === 'cerrado' || s === 'comprado') return 'Comprado';
+    if (s === 'reservado' || s === 'oferta lanzada') return 'Oferta Lanzada';
+    if (['negociación','negociacion','seguimiento','negociando compra'].includes(s)) return 'Negociando Compra';
     if (s === 'peritaje') return 'Peritaje';
-    if (['negociación','negociacion','seguimiento'].includes(s)) return 'Negociando Compra';
-    if (s === 'reservado') return 'Oferta Lanzada';
-    if (s === 'cerrado') return 'Comprado';
-    if (['abandonado','perdido'].includes(s)) return 'Descartado';
+    if (s === 'agendado') return 'Agendado';
+    // la cita vigente manda por sobre un estado que quedo atras
+    const _c = lead && lead.cita;
+    if (_c && (_c.estado || 'agendada') === 'agendada' && (_c.fecha || '')) return 'Agendado';
+    if (s === 'nuevo') return 'Nueva Oferta';
+    if (['contactado','en proceso','calificado'].includes(s)) return 'Evaluando';
     // Si ya viene como etapa pipeline directa
-    const etapas = ['Nueva Oferta','Evaluando','Peritaje','Negociando Compra','Oferta Lanzada','Comprado','Descartado'];
+    const etapas = ['Nueva Oferta','Evaluando','Agendado','Peritaje','Negociando Compra','Oferta Lanzada','Comprado','Descartado'];
     if (etapas.includes(status)) return status;
     return 'Evaluando';
 }
@@ -5007,7 +5012,7 @@ async function renderComprasFull() {
         const estFilt = (document.getElementById('comprasEstadoFilt')||{}).value||'';
         let leadsVis = leads;
         if(busq) leadsVis = leadsVis.filter(l => (l.name||'').toLowerCase().includes(busq)||(l.phone||'').includes(busq)||(l.interest||'').toLowerCase().includes(busq));
-        if(estFilt) leadsVis = leadsVis.filter(l => _comprasStageGlobal(l.status) === estFilt);
+        if(estFilt) leadsVis = leadsVis.filter(l => _comprasStageGlobal(l.status, l) === estFilt);
         const cfc = document.getElementById('comprasFiltCount');
         if(cfc) cfc.textContent = (busq||estFilt) ? leadsVis.length+' resultado'+(leadsVis.length!==1?'s':'') : leadsVis.length+' prospectos';
         const gc = 'grid-template-columns:10px 1.5fr 1fr 1.5fr 1fr 1fr 0.8fr 0.8fr auto';
@@ -5031,7 +5036,7 @@ let lh = `<div class="tr2 hd" style="${gc}"><div></div><div>Cliente</div><div>Te
                 <div><strong style="${nameStyle};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(l.name)}</strong></div>
                 <div style="font-size:11.5px;color:var(--tm)">${esc(l.phone||'')}</div>
                 <div style="font-size:11.5px;color:var(--tm);font-weight:600">${esc(vehiculoDeLead(l))}</div>
-                <div><span class="sb3 y">${esc(_comprasStageGlobal(l.status))}</span></div>
+                <div><span class="sb3 y">${esc(_comprasStageGlobal(l.status, l))}</span></div>
                 <div style="font-size:11px;color:var(--tm)">${fDT(l.createdAt||l.lastInteraction)}</div>
                 <div style="font-size:11px;color:var(--tm);font-weight:${l.unread?'700':'400'}">${fMin(mAgo(l.lastInteraction))}</div>
                 <div><button class="bs" style="padding:2px 6px;font-size:10px">Abrir</button></div>
@@ -5041,11 +5046,11 @@ let lh = `<div class="tr2 hd" style="${gc}"><div></div><div>Cliente</div><div>Te
     }
     const cont = document.getElementById('kbnCompras');
     if(cont) {
-        const stages = ['Nueva Oferta', 'Evaluando', 'Peritaje', 'Negociando Compra', 'Oferta Lanzada', 'Comprado', 'Descartado'];
-        function _comprasStage(status) { return _comprasStageGlobal(status); }
+        const stages = ['Nueva Oferta', 'Evaluando', 'Agendado', 'Peritaje', 'Negociando Compra', 'Oferta Lanzada', 'Comprado', 'Descartado'];
+        function _comprasStage(status, lead) { return _comprasStageGlobal(status, lead); }
         let khtml = '';
         stages.forEach(st => {
-            const stLeads = leads.filter(l => _comprasStage(l.status) === st);
+            const stLeads = leads.filter(l => _comprasStage(l.status, l) === st);
             khtml += `<div class="kbc" style="flex:0 0 240px;max-width:240px;background:var(--p);border:1px solid var(--bd);border-radius:var(--r);display:flex;flex-direction:column;max-height:calc(80vh - 40px)">
                 <div class="kbh" style="padding:8px 10px;border-bottom:1px solid var(--bd);font-size:11px;font-weight:700;color:var(--tm);text-transform:uppercase;">
                     ${st} <span class="cnt" style="background:var(--p2);color:var(--ts);padding:2px 6px;border-radius:999px;margin-left:auto">${stLeads.length}</span>
