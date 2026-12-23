@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover,interactive-widget=resizes-content">
 <title>RMG Autos CRM</title><!-- v3 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -4589,6 +4589,85 @@ window.completeCurrentTask = async function(id) {
 .agenda-exec .ag-st{color:#2563eb;font-weight:600;font-size:10px}
 .agenda-venc .ag-st{color:#dc2626;font-weight:600;font-size:10px}
 </style>
+<style id="fix-responsive-dic2026">
+/* ==== FIX RESPONSIVE PC / ANDROID - dic 2026 ====================
+   Mac se ve bien; esto corrige Windows/laptops bajas y Android.
+   Solo CSS: no toca markup ni JS. ============================== */
+
+/* 0) Thumb de scroll visible (era #f8fafc sobre fondo blanco = invisible
+      en Windows/Android, parecia que el chat no scrolleaba).
+      No se cambia el ancho para no mover el layout del Mac. */
+::-webkit-scrollbar-thumb{background:#b6c2cf;border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:#8d9cab}
+::-webkit-scrollbar-track{background:transparent}
+.cbx,.cchat,.cbit,.ca2,.nl,.mn{scrollbar-color:#b6c2cf transparent;scrollbar-width:thin}
+
+/* 1) ANDROID / MOVIL -------------------------------------------- */
+@media(max-width:768px){
+  /* la ficha ocupaba 100vh = alto CON la barra del navegador escondida,
+     asi el composer quedaba debajo de la UI de Chrome y no se podia tocar */
+  .mo{height:100dvh!important;max-height:100dvh!important}
+
+  /* el .mbd mantenia grid-template-rows:minmax(0,1fr) de escritorio:
+     la primera columna se comia todo el alto y el resto quedaba descuadrado */
+  .mbd{grid-template-rows:auto!important;align-content:start!important;
+       padding-bottom:14px!important;-webkit-overflow-scrolling:touch;
+       overscroll-behavior:contain}
+
+  /* un solo scroll: el de la ficha. Los paneles fluyen. */
+  .cchat,.cbit,.ca2{overflow:visible!important;min-height:0!important;
+       height:auto!important;padding-right:0!important;display:block!important}
+  .cchat>div,.cbit>div,.ca2>div{margin-bottom:10px}
+  .cchatw{display:block!important;flex:0 0 auto!important;min-height:0!important}
+
+  /* el chat si scrollea, con alto propio y acotado */
+  .cbx{flex:0 0 auto!important;height:46dvh;min-height:210px;max-height:58dvh;
+       overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  .nl{flex:0 0 auto!important;height:auto!important;max-height:45dvh}
+
+  /* composer siempre a la vista y sin zoom automatico al enfocar */
+  .acmp{position:sticky;bottom:0;background:var(--p);padding:6px 0 2px;z-index:6}
+  .acmp textarea{font-size:16px!important;min-height:42px;max-height:120px}
+  .acmp button.snb{padding:10px 12px}
+  .bb{max-width:92%}
+  .bitsum{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+
+/* 2) PC ANGOSTO (1366 real o 1600 al 125% de escala) -------------
+      Tres columnas de ~270px no caben: se pasa a dos. */
+@media(min-width:769px) and (max-width:1180px){
+  .app{grid-template-columns:172px 1fr}
+  .mn::before{left:172px}
+  .mn{padding:12px 14px}
+  .mbd{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+       grid-template-rows:minmax(0,1fr)!important;gap:12px;padding:12px 14px}
+  .mh2 .actbar button{padding:5px 9px!important;font-size:11px!important}
+}
+
+/* 3) PANTALLAS BAJAS (laptops de 768-900px de alto) --------------
+      .mbd tiene overflow:hidden; con poco alto el composer quedaba
+      cortado por abajo y no se podia escribir. */
+@media(min-width:769px) and (max-height:900px){
+  .mo{max-height:97vh}
+  .mh2{padding:10px 16px}
+  .mbd{padding:10px 14px;gap:12px}
+  .cbx{min-height:80px}
+  .acmp textarea{min-height:34px;max-height:64px}
+  .ctx{padding:8px 10px;margin-bottom:8px}
+  .mbd h4{margin-bottom:5px}
+}
+@media(min-width:769px) and (max-height:760px){
+  .mo{max-height:100vh;border-radius:0}
+  .mbg{padding:0}
+  .ai-sum-box{display:none!important}
+}
+
+/* 4) El composer nunca se encoge ni se sale del area util --------- */
+.cchat{overscroll-behavior:contain}
+.acmp,.acl{flex-shrink:0}
+.cbx{overscroll-behavior:contain}
+</style>
+
 
 <script>
 window.renderAgendaDetails = function(l) {
