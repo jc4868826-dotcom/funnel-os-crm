@@ -1352,41 +1352,37 @@ const auth=(...roles)=>async(req,res,next)=>{
 const isOnlyVendedor = (u) => u.role === 'vendedor';
 const byRole=(leads,user)=>(user.role==='vendedor'||user.role==='tasador'||user.role==='preparador')?leads.filter(l=>l.assignedTo===user.username):leads;
 
+// dic-2026: una sola lista de modulos, espejo de PERM_MODULES en public/index.html.
+// Si se agrega un boton al menu, la clave va aca tambien o el modal de permisos no lo puede asignar.
+const PERM_KEYS = ['operacion','leads','chileautos','espera','compras','conect','prospeccion','rmgparts','pipeline','monitor','analitica','equipo','inventario','bi','analisis','auditoria','reporte','inspeccion','config'];
+function permsFrom(base, fallback) {
+  const out = {};
+  PERM_KEYS.forEach(k => { out[k] = (k in base) ? base[k] : fallback; });
+  return out;
+}
 function defaultPermsForRole(role) {
-  if (role === 'admin') {
-    const full = {};
-    ['operacion','leads','chileautos','espera','compras','pipeline','analitica','equipo','inventario','bi','analisis','auditoria','config'].forEach(m => full[m] = 3);
-    return full;
-  }
+  if (role === 'admin') return permsFrom({}, 3);
   if (role === 'supervisor') {
-    return {
-      operacion: 2, leads: 3, chileautos: 2, espera: 2, compras: 2,
-      pipeline: 3, analitica: 2, equipo: 2, inventario: 2,
-      bi: 0, analisis: 2, auditoria: 2, config: 0
-    };
+    return permsFrom({
+      operacion: 2, leads: 3, chileautos: 2, espera: 2, compras: 2, conect: 2,
+      prospeccion: 3, rmgparts: 0, pipeline: 3, monitor: 2, analitica: 2,
+      equipo: 2, inventario: 2, bi: 0, analisis: 2, auditoria: 2,
+      reporte: 2, inspeccion: 2, config: 0
+    }, 0);
   }
   if (role === 'preparador') {
     // Prepara los autos para las visitas: solo necesita el monitor del dia.
-    return {
-      operacion: 0, leads: 0, chileautos: 0, espera: 0, compras: 0,
-      pipeline: 0, analitica: 0, equipo: 0, inventario: 1,
-      bi: 0, analisis: 0, auditoria: 0, config: 0
-    };
+    return permsFrom({ inventario: 1, monitor: 2 }, 0);
   }
   if (role === 'tasador') {
-    // Rol de tasador/compras: gestiona la compra de vehículos (retoma/tasación), no es vendedor.
-    // Vista acotada solo a lo que necesita para evaluar y ofertar autos que se le asignen.
-    return {
-      operacion: 0, leads: 0, chileautos: 0, espera: 0, compras: 3,
-      pipeline: 0, analitica: 1, equipo: 0, inventario: 1,
-      bi: 0, analisis: 0, auditoria: 0, config: 0
-    };
+    // Rol de tasador/compras: gestiona la compra de vehiculos (retoma/tasacion), no es vendedor.
+    // Prospeccion en 3: es quien llama a los particulares captados.
+    return permsFrom({ compras: 3, prospeccion: 3, analitica: 1, inventario: 1, inspeccion: 1 }, 0);
   }
-  return {
-    operacion: 2, leads: 2, chileautos: 1, espera: 1, compras: 0,
-    pipeline: 2, analitica: 1, equipo: 1, inventario: 1,
-    bi: 0, analisis: 0, auditoria: 0, config: 0
-  };
+  return permsFrom({
+    operacion: 2, leads: 2, chileautos: 1, espera: 1, pipeline: 2,
+    analitica: 1, equipo: 1, inventario: 1, monitor: 1
+  }, 0);
 }
 function hydrateUser(u) {
   if (!u.permissions) u.permissions = defaultPermsForRole(u.role);
